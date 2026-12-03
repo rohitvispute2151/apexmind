@@ -12,9 +12,12 @@ class ResearchGraphState(TypedDict, total=False):
     grand_prix: str | None
     thread_id: str
     driver_numbers: list[int]
+    conversation_summary: str | None
+    require_approval: bool
 
-    # Planner output
+    # Planner & approval gate output
     plan: dict[str, Any]
+    approval_decision: dict[str, Any] | None
 
     # Retrieval state
     retrieved_data: dict[str, Any]

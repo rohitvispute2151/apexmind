@@ -23,15 +23,22 @@ def build_research_planner_prompt(
     query: str,
     season: int | None = None,
     grand_prix: str | None = None,
+    conversation_summary: str | None = None,
 ) -> str:
     """Render the user prompt for the research planner."""
     season_text = str(season) if season is not None else "unspecified"
     gp_text = grand_prix if grand_prix else "unspecified"
+    context_block = (
+        f"\nPrior Conversation Summary:\n{conversation_summary}\n"
+        if conversation_summary
+        else ""
+    )
     return (
         "Create a structured research plan for the following Formula 1 question.\n\n"
         f"Question: {query}\n"
         f"Season: {season_text}\n"
-        f"Grand Prix: {gp_text}\n\n"
+        f"Grand Prix: {gp_text}\n"
+        f"{context_block}\n"
         "Return JSON with keys: 'tasks' (list of {task_type, description, required_data}) "
         "and 'requires_historical_data' (boolean)."
     )

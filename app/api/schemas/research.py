@@ -9,13 +9,18 @@ class ResearchRequest(BaseModel):
     query: str = Field(..., min_length=3, max_length=4000)
     season: int | None = Field(default=None, ge=1950, le=2030)
     grand_prix: str | None = Field(default=None, min_length=1, max_length=150)
-    thread_id: str = Field(..., min_length=1, max_length=255)
+    thread_id: str | None = Field(default=None, min_length=1, max_length=255)
     idempotency_key: str | None = Field(default=None, min_length=1, max_length=255)
+    require_approval: bool = False
+    run_sync: bool = False
 
 
 class ResearchCreateResponse(BaseModel):
     job_id: UUID
+    thread_id: str
     status: str
+    task_id: str | None = None
+    interrupt: dict[str, Any] | None = None
 
 
 class ResearchStatusResponse(BaseModel):
@@ -51,10 +56,25 @@ class ResearchReportResponse(BaseModel):
     created_at: datetime
 
 
+class ResearchResumeRequest(BaseModel):
+    approved: bool = True
+    comment: str | None = Field(default=None, max_length=1000)
+    run_sync: bool = False
+
+
 class ResearchResumeResponse(BaseModel):
     job_id: UUID
+    thread_id: str
     status: str
     retry_count: int
+    task_id: str | None = None
+
+
+class ThreadHistoryResponse(BaseModel):
+    thread_id: str
+    conversation_id: UUID
+    summary: str | None = None
+    jobs: list[ResearchStatusResponse]
 
 
 class HealthResponse(BaseModel):

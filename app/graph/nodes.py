@@ -3,6 +3,9 @@
 from collections.abc import Callable
 from contextlib import AbstractAsyncContextManager
 from typing import Any
+
+from langgraph.types import interrupt
+
 from app.core.logging import get_logger
 from app.graph.state import ResearchGraphState
 from app.mcp.client import MCPClientError, OpenF1MCPClient
@@ -53,6 +56,7 @@ async def run_planner_node(
         query=state["query"],
         season=state.get("season"),
         grand_prix=state.get("grand_prix"),
+        conversation_summary=state.get("conversation_summary"),
     )
     logger.info("Planner node completed", extra={"path": "planner"})
     return {
@@ -60,6 +64,61 @@ async def run_planner_node(
         "retrieval_pass": state.get("retrieval_pass", 0),
         "research_passes": state.get("research_passes", 0),
     }
+
+
+def is_broad_research_pass(plan: ValidatedResearchPlan) -> bool:
+    """Identify whether a plan triggers a broad external OpenF1 research pass."""
+    unique_data = {req for task in plan.tasks for req in task.required_data}
+    return len(plan.tasks) >= 3 or len(unique_data) >= 4
+
+
+async def approval_gate_node(state: ResearchGraphState) -> dict[str, Any]:
+    """Pause with a LangGraph interrupt before a broad external research pass."""
+    plan = ValidatedResearchPlan.model_validate(state["plan"])
+    needs_approval = bool(state.get("require_approval")) or is_broad_research_pass(plan)
+
+    if not needs_approval:
+        return {"approval_decision": {"approved": True, "auto_approved": True}}
+
+    planned_tools = sorted(
+        {tool for task in plan.tasks for tool in task.mapped_tools}
+    )
+    human_response = interrupt(
+        {
+            "type": "research_approval_required",
+            "thread_id": state.get("thread_id"),
+            "query": state.get("query"),
+            "task_count": len(plan.tasks),
+            "planned_tools": planned_tools,
+            "message": "Approve broad external OpenF1 research pass before execution?",
+        }
+    )
+
+    if isinstance(human_response, bool):
+        approved = human_response
+        comment = None
+    elif isinstance(human_response, dict):
+        approved = bool(human_response.get("approved", False))
+        comment = human_response.get("comment")
+    else:
+        approved = False
+        comment = str(human_response) if human_response is not None else None
+
+    return {
+        "approval_decision": {
+            "approved": approved,
+            "comment": comment,
+            "auto_approved": False,
+        }
+    }
+
+
+def approval_router(state: ResearchGraphState) -> str:
+    """Route to retrieval if approved, or terminate cleanly if rejected."""
+    decision = state.get("approval_decision") or {}
+    if decision.get("approved") is False:
+        return "rejected"
+    return "retrieve_data"
 
 
 async def run_retrieve_data_node(

@@ -1,0 +1,240 @@
+"""Business logic service for research jobs, reports, history, and Celery dispatch."""
+
+from collections.abc import Callable
+from uuid import UUID, uuid4
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.api.schemas.research import (
+    ResearchCreateResponse,
+    ResearchReportResponse,
+    ResearchRequest,
+    ResearchResumeRequest,
+    ResearchResumeResponse,
+    ResearchStatusResponse,
+    ThreadHistoryResponse,
+)
+from app.core.logging import get_logger
+from app.db.models import ResearchJob
+from app.repositories.research_repository import ResearchRepository
+from app.services.research_runner import ResearchRunner
+
+logger = get_logger(__name__)
+
+RESUMABLE_STATUSES = {"failed", "cancelled", "waiting_for_approval"}
+
+
+class ResearchServiceError(Exception):
+    """Base error for research service operations."""
+
+
+class JobNotFoundError(ResearchServiceError):
+    """Raised when a research job ID does not exist."""
+
+
+class ThreadNotFoundError(ResearchServiceError):
+    """Raised when a conversation thread has no research history."""
+
+
+class ReportNotReadyError(ResearchServiceError):
+    """Raised when a report is requested before the job has completed."""
+
+
+class ReportNotFoundError(ResearchServiceError):
+    """Raised when a completed job has no persisted report."""
+
+
+class JobNotResumableError(ResearchServiceError):
+    """Raised when resume is called on a job whose status cannot be resumed."""
+
+
+class ResearchService:
+    """Service layer containing research lifecycle business logic."""
+
+    def __init__(
+        self,
+        session: AsyncSession,
+        *,
+        repository: ResearchRepository | None = None,
+        runner: ResearchRunner | None = None,
+        enqueue_execute: Callable[..., str] | None = None,
+        enqueue_resume: Callable[..., str] | None = None,
+    ) -> None:
+        self._session = session
+        self._repo = repository or ResearchRepository(session)
+        self._runner = runner or ResearchRunner()
+        self._enqueue_execute = enqueue_execute
+        self._enqueue_resume = enqueue_resume
+
+    def _get_enqueue_execute(self) -> Callable[..., str]:
+        if self._enqueue_execute is not None:
+            return self._enqueue_execute
+        from app.worker.tasks import enqueue_execute_research_job
+
+        return enqueue_execute_research_job
+
+    def _get_enqueue_resume(self) -> Callable[..., str]:
+        if self._enqueue_resume is not None:
+            return self._enqueue_resume
+        from app.worker.tasks import enqueue_resume_research_job
+
+        return enqueue_resume_research_job
+
+    @staticmethod
+    def to_status_response(job: ResearchJob) -> ResearchStatusResponse:
+        return ResearchStatusResponse(
+            job_id=job.id,
+            conversation_id=job.conversation_id,
+            thread_id=job.thread_id,
+            query=job.query,
+            season=job.season,
+            grand_prix=job.grand_prix,
+            status=job.status,
+            progress=job.progress,
+            error_message=job.error_message,
+            retry_count=job.retry_count,
+            started_at=job.started_at,
+            completed_at=job.completed_at,
+            created_at=job.created_at,
+            updated_at=job.updated_at,
+        )
+
+    async def create_research_job(
+        self, request: ResearchRequest
+    ) -> ResearchCreateResponse:
+        if request.idempotency_key:
+            existing = await self._repo.get_job_by_idempotency_key(
+                request.idempotency_key
+            )
+            if existing is not None:
+                logger.info(
+                    "Returning existing research job for idempotency key",
+                    extra={"job_id": str(existing.id)},
+                )
+                return ResearchCreateResponse(
+                    job_id=existing.id,
+                    thread_id=existing.thread_id,
+                    status=existing.status,
+                )
+
+        thread_id = request.thread_id or f"thread-{uuid4()}"
+        conversation = await self._repo.get_or_create_conversation_for_thread(
+            thread_id, request.query
+        )
+        job = await self._repo.create_job(
+            conversation_id=conversation.id,
+            thread_id=thread_id,
+            query=request.query,
+            season=request.season,
+            grand_prix=request.grand_prix,
+            idempotency_key=request.idempotency_key,
+            status="queued",
+        )
+        await self._repo.commit()
+        await self._repo.refresh(job)
+
+        logger.info("Created research job", extra={"job_id": str(job.id)})
+
+        if request.run_sync:
+            outcome = await self._runner.execute_job(
+                self._session,
+                job.id,
+                require_approval=request.require_approval,
+            )
+            await self._repo.refresh(job)
+            return ResearchCreateResponse(
+                job_id=job.id,
+                thread_id=job.thread_id,
+                status=job.status,
+                interrupt=outcome.get("interrupt"),
+            )
+
+        task_id = self._get_enqueue_execute()(
+            job.id, require_approval=request.require_approval
+        )
+        return ResearchCreateResponse(
+            job_id=job.id,
+            thread_id=job.thread_id,
+            status=job.status,
+            task_id=task_id,
+        )
+
+    async def get_job_status(self, job_id: UUID) -> ResearchStatusResponse:
+        job = await self._repo.get_job_by_id(job_id)
+        if job is None:
+            raise JobNotFoundError(f"Research job '{job_id}' not found")
+        return self.to_status_response(job)
+
+    async def get_job_report(self, job_id: UUID) -> ResearchReportResponse:
+        job = await self._repo.get_job_by_id(job_id)
+        if job is None:
+            raise JobNotFoundError(f"Research job '{job_id}' not found")
+        if job.status != "completed":
+            raise ReportNotReadyError(f"Report not ready; job status is '{job.status}'")
+
+        report = await self._repo.get_report_by_job_id(job.id)
+        if report is None:
+            raise ReportNotFoundError(f"Report for job '{job_id}' not found")
+        return ResearchReportResponse.model_validate(report)
+
+    async def resume_job(
+        self, job_id: UUID, body: ResearchResumeRequest
+    ) -> ResearchResumeResponse:
+        job = await self._repo.get_job_by_id(job_id)
+        if job is None:
+            raise JobNotFoundError(f"Research job '{job_id}' not found")
+        if job.status not in RESUMABLE_STATUSES:
+            raise JobNotResumableError(
+                f"Job with status '{job.status}' cannot be resumed"
+            )
+
+        task_id: str | None = None
+        if job.status == "waiting_for_approval":
+            if body.run_sync:
+                await self._runner.resume_job(
+                    self._session,
+                    job.id,
+                    approved=body.approved,
+                    comment=body.comment,
+                )
+                await self._repo.refresh(job)
+            else:
+                job.status = "queued"
+                job.error_message = None
+                job.retry_count += 1
+                await self._repo.commit()
+                await self._repo.refresh(job)
+                task_id = self._get_enqueue_resume()(
+                    job.id, approved=body.approved, comment=body.comment
+                )
+        else:
+            job.status = "queued"
+            job.error_message = None
+            job.retry_count += 1
+            await self._repo.commit()
+            await self._repo.refresh(job)
+            task_id = self._get_enqueue_execute()(job.id, require_approval=False)
+
+        logger.info("Resumed research job", extra={"job_id": str(job.id)})
+        return ResearchResumeResponse(
+            job_id=job.id,
+            thread_id=job.thread_id,
+            status=job.status,
+            retry_count=job.retry_count,
+            task_id=task_id,
+        )
+
+    async def get_thread_history(self, thread_id: str) -> ThreadHistoryResponse:
+        jobs = await self._repo.list_jobs_by_thread_id(thread_id)
+        if not jobs:
+            raise ThreadNotFoundError(
+                f"No research history found for thread '{thread_id}'"
+            )
+
+        conversation = await self._repo.get_conversation_by_id(jobs[0].conversation_id)
+        return ThreadHistoryResponse(
+            thread_id=thread_id,
+            conversation_id=jobs[0].conversation_id,
+            summary=conversation.summary if conversation else None,
+            jobs=[self.to_status_response(job) for job in jobs],
+        )

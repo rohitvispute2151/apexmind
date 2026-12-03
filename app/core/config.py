@@ -24,6 +24,10 @@ class Settings(BaseSettings):
     llm_temperature: float = 0.0
     llm_max_tokens: int = 1200
 
+    celery_broker_url: str = "redis://localhost:6379/0"
+    celery_result_backend: str = "redis://localhost:6379/1"
+    celery_default_queue: str = "apexmind.research"
+
 
 @lru_cache
 def get_settings() -> Settings:

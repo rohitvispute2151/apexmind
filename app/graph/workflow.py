@@ -1,7 +1,10 @@
-"""Complete LangGraph multi-agent research workflow with parallel analysts and bounded verification."""
+"""Complete LangGraph multi-agent research workflow with checkpointing and approval interrupt."""
 
 from functools import partial
+
+from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph import END, START, StateGraph
+
 from app.graph.analysts import (
     race_researcher_node,
     strategy_analyst_node,
@@ -9,6 +12,8 @@ from app.graph.analysts import (
 )
 from app.graph.nodes import (
     MCPClientFactory,
+    approval_gate_node,
+    approval_router,
     run_planner_node,
     run_retrieve_data_node,
 )
@@ -23,11 +28,13 @@ def build_research_graph(
     *,
     llm_service: LLMService | None = None,
     mcp_client_factory: MCPClientFactory = OpenF1MCPClient,
+    checkpointer: BaseCheckpointSaver | None = None,
 ):
     """Compile and return the ApexMind LangGraph research workflow."""
     graph = StateGraph(ResearchGraphState)
 
     graph.add_node("planner", partial(run_planner_node, llm_service=llm_service))
+    graph.add_node("approval_gate", approval_gate_node)
     graph.add_node(
         "retrieve_data",
         partial(run_retrieve_data_node, mcp_client_factory=mcp_client_factory),
@@ -38,9 +45,17 @@ def build_research_graph(
     graph.add_node("evidence_verifier", evidence_verifier_node)
     graph.add_node("synthesize_report", synthesize_report_node)
 
-    # Step 1 -> Step 2
+    # Step 1 -> Approval gate (interrupt before broad external research pass)
     graph.add_edge(START, "planner")
-    graph.add_edge("planner", "retrieve_data")
+    graph.add_edge("planner", "approval_gate")
+    graph.add_conditional_edges(
+        "approval_gate",
+        approval_router,
+        {
+            "retrieve_data": "retrieve_data",
+            "rejected": END,
+        },
+    )
 
     # Step 4: Fan-out to three parallel analysts using separate state keys
     graph.add_edge("retrieve_data", "race_researcher")
@@ -63,4 +78,4 @@ def build_research_graph(
     )
     graph.add_edge("synthesize_report", END)
 
-    return graph.compile()
+    return graph.compile(checkpointer=checkpointer)

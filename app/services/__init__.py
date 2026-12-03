@@ -23,9 +23,24 @@ from app.services.openf1_schemas import (
     TyreStint,
     WeatherSample,
 )
+from app.services.research_runner import (
+    ResearchRunner,
+    build_compact_conversation_summary,
+)
+from app.services.research_service import (
+    JobNotFoundError,
+    JobNotResumableError,
+    ReportNotFoundError,
+    ReportNotReadyError,
+    ResearchService,
+    ResearchServiceError,
+    ThreadNotFoundError,
+)
 
 __all__ = [
     "DriverInfo",
+    "JobNotFoundError",
+    "JobNotResumableError",
     "LLMConfigurationError",
     "LLMError",
     "LLMHTTPError",
@@ -42,6 +57,13 @@ __all__ = [
     "PitStop",
     "RaceControlMessage",
     "RaceSession",
+    "ReportNotFoundError",
+    "ReportNotReadyError",
+    "ResearchRunner",
+    "ResearchService",
+    "ResearchServiceError",
+    "ThreadNotFoundError",
     "TyreStint",
     "WeatherSample",
+    "build_compact_conversation_summary",
 ]

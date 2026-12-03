@@ -1,35 +1,27 @@
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
+from fastapi import APIRouter, Body, Depends, HTTPException, status
 
+from app.api.dependencies import get_research_service
 from app.api.schemas.research import (
     ResearchCreateResponse,
     ResearchReportResponse,
     ResearchRequest,
+    ResearchResumeRequest,
     ResearchResumeResponse,
     ResearchStatusResponse,
+    ThreadHistoryResponse,
 )
-from app.core.logging import get_logger
-from app.db.models import Conversation, ResearchJob, ResearchReport
-from app.db.session import get_db
-
-logger = get_logger(__name__)
+from app.services.research_service import (
+    JobNotFoundError,
+    JobNotResumableError,
+    ReportNotFoundError,
+    ReportNotReadyError,
+    ResearchService,
+    ThreadNotFoundError,
+)
 
 research = APIRouter(prefix="/research", tags=["research"])
-
-RESUMABLE_STATUSES = {"failed", "cancelled", "waiting_for_approval"}
-
-
-async def _get_job_or_404(job_id: UUID, session: AsyncSession) -> ResearchJob:
-    job = await session.get(ResearchJob, job_id)
-    if job is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Research job '{job_id}' not found",
-        )
-    return job
 
 
 @research.post(
@@ -39,47 +31,26 @@ async def _get_job_or_404(job_id: UUID, session: AsyncSession) -> ResearchJob:
 )
 async def create_research_job(
     request: ResearchRequest,
-    session: AsyncSession = Depends(get_db),
+    service: ResearchService = Depends(get_research_service),
 ) -> ResearchCreateResponse:
-    if request.idempotency_key:
-        existing = await session.scalar(
-            select(ResearchJob).where(
-                ResearchJob.idempotency_key == request.idempotency_key
-            )
-        )
-        if existing is not None:
-            logger.info(
-                "Returning existing research job for idempotency key",
-                extra={"job_id": str(existing.id)},
-            )
-            return ResearchCreateResponse(job_id=existing.id, status=existing.status)
+    return await service.create_research_job(request)
 
-    conversation_id = await session.scalar(
-        select(ResearchJob.conversation_id)
-        .where(ResearchJob.thread_id == request.thread_id)
-        .limit(1)
-    )
-    if conversation_id is None:
-        conversation = Conversation(title=request.query[:255])
-        session.add(conversation)
-        await session.flush()
-        conversation_id = conversation.id
 
-    job = ResearchJob(
-        conversation_id=conversation_id,
-        thread_id=request.thread_id,
-        query=request.query,
-        season=request.season,
-        grand_prix=request.grand_prix,
-        idempotency_key=request.idempotency_key,
-        status="queued",
-    )
-    session.add(job)
-    await session.commit()
-    await session.refresh(job)
-
-    logger.info("Created research job", extra={"job_id": str(job.id)})
-    return ResearchCreateResponse(job_id=job.id, status=job.status)
+@research.get(
+    "/threads/{thread_id}/history",
+    response_model=ThreadHistoryResponse,
+    status_code=status.HTTP_200_OK,
+)
+async def get_thread_history(
+    thread_id: str,
+    service: ResearchService = Depends(get_research_service),
+) -> ThreadHistoryResponse:
+    try:
+        return await service.get_thread_history(thread_id)
+    except ThreadNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)
+        ) from exc
 
 
 @research.get(
@@ -89,25 +60,14 @@ async def create_research_job(
 )
 async def get_research_job_status(
     job_id: UUID,
-    session: AsyncSession = Depends(get_db),
+    service: ResearchService = Depends(get_research_service),
 ) -> ResearchStatusResponse:
-    job = await _get_job_or_404(job_id, session)
-    return ResearchStatusResponse(
-        job_id=job.id,
-        conversation_id=job.conversation_id,
-        thread_id=job.thread_id,
-        query=job.query,
-        season=job.season,
-        grand_prix=job.grand_prix,
-        status=job.status,
-        progress=job.progress,
-        error_message=job.error_message,
-        retry_count=job.retry_count,
-        started_at=job.started_at,
-        completed_at=job.completed_at,
-        created_at=job.created_at,
-        updated_at=job.updated_at,
-    )
+    try:
+        return await service.get_job_status(job_id)
+    except JobNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)
+        ) from exc
 
 
 @research.get(
@@ -117,24 +77,18 @@ async def get_research_job_status(
 )
 async def get_research_report(
     job_id: UUID,
-    session: AsyncSession = Depends(get_db),
+    service: ResearchService = Depends(get_research_service),
 ) -> ResearchReportResponse:
-    job = await _get_job_or_404(job_id, session)
-    if job.status != "completed":
+    try:
+        return await service.get_job_report(job_id)
+    except (JobNotFoundError, ReportNotFoundError) as exc:
         raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail=f"Report not ready; job status is '{job.status}'",
-        )
-
-    report = await session.scalar(
-        select(ResearchReport).where(ResearchReport.job_id == job.id)
-    )
-    if report is None:
+            status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)
+        ) from exc
+    except ReportNotReadyError as exc:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Report for job '{job_id}' not found",
-        )
-    return ResearchReportResponse.model_validate(report)
+            status_code=status.HTTP_409_CONFLICT, detail=str(exc)
+        ) from exc
 
 
 @research.post(
@@ -144,24 +98,16 @@ async def get_research_report(
 )
 async def resume_research_job(
     job_id: UUID,
-    session: AsyncSession = Depends(get_db),
+    body: ResearchResumeRequest = Body(default_factory=ResearchResumeRequest),
+    service: ResearchService = Depends(get_research_service),
 ) -> ResearchResumeResponse:
-    job = await _get_job_or_404(job_id, session)
-    if job.status not in RESUMABLE_STATUSES:
+    try:
+        return await service.resume_job(job_id, body)
+    except JobNotFoundError as exc:
         raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail=f"Job with status '{job.status}' cannot be resumed",
-        )
-
-    job.status = "queued"
-    job.error_message = None
-    job.retry_count += 1
-    await session.commit()
-    await session.refresh(job)
-
-    logger.info("Resumed research job", extra={"job_id": str(job.id)})
-    return ResearchResumeResponse(
-        job_id=job.id,
-        status=job.status,
-        retry_count=job.retry_count,
-    )
+            status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)
+        ) from exc
+    except JobNotResumableError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail=str(exc)
+        ) from exc

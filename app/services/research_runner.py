@@ -1,0 +1,228 @@
+"""Orchestrates LangGraph research execution, PostgreSQL checkpointing, and research history."""
+
+from datetime import datetime, timezone
+from typing import Any
+from uuid import UUID
+
+from langgraph.types import Command
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.logging import get_logger
+from app.db.models import ResearchJob
+from app.graph.checkpointer import get_thread_config, postgres_checkpointer
+from app.repositories.research_repository import ResearchRepository
+
+logger = get_logger(__name__)
+
+MAX_CONVERSATION_SUMMARY_CHARS = 1200
+
+
+def build_compact_conversation_summary(
+    *,
+    previous_summary: str | None,
+    query: str,
+    report_title: str,
+    executive_summary: str,
+) -> str:
+    """Maintain a compact rolling summary of research completed on a conversation thread."""
+    first_line = executive_summary.strip().splitlines()[0] if executive_summary else ""
+    entry = f"- Q: {query[:140]} | Report: {report_title[:100]} ({first_line[:160]})"
+
+    lines = [line for line in (previous_summary or "").splitlines() if line.strip()]
+    lines.append(entry)
+
+    while len("\n".join(lines)) > MAX_CONVERSATION_SUMMARY_CHARS and len(lines) > 1:
+        lines.pop(0)
+    return "\n".join(lines)[:MAX_CONVERSATION_SUMMARY_CHARS]
+
+
+def _extract_interrupt_payload(result: dict[str, Any]) -> dict[str, Any] | None:
+    interrupts = result.get("__interrupt__")
+    if not interrupts:
+        return None
+    first = interrupts[0]
+    value = getattr(first, "value", first)
+    return value if isinstance(value, dict) else {"value": value}
+
+
+class ResearchRunner:
+    """Runs and resumes checkpointed LangGraph research jobs via ResearchRepository."""
+
+    def __init__(self, *, compiled_graph: Any | None = None) -> None:
+        self._compiled_graph = compiled_graph
+
+    async def _persist_completion(
+        self,
+        repo: ResearchRepository,
+        job: ResearchJob,
+        result: dict[str, Any],
+    ) -> None:
+        final_report = result.get("final_report")
+        if final_report is None:
+            decision = result.get("approval_decision") or {}
+            job.status = "cancelled" if decision.get("approved") is False else "failed"
+            job.error_message = (
+                "Research rejected at approval gate"
+                if decision.get("approved") is False
+                else "Workflow ended without final_report"
+            )
+            job.completed_at = datetime.now(timezone.utc)
+            repo.add_agent_event(
+                job_id=job.id,
+                node_name="approval_gate",
+                event_type="approval_rejected",
+                status=job.status,
+                output_metadata=decision,
+            )
+            await repo.commit()
+            return
+
+        await repo.save_report_with_evidence(
+            job_id=job.id,
+            final_report=final_report,
+        )
+
+        conversation = await repo.get_conversation_by_id(job.conversation_id)
+        if conversation is not None:
+            conversation.summary = build_compact_conversation_summary(
+                previous_summary=conversation.summary,
+                query=job.query,
+                report_title=final_report["title"],
+                executive_summary=final_report.get("executive_summary") or "",
+            )
+
+        job.status = "completed"
+        job.progress = 100
+        job.research_plan = result.get("plan")
+        job.completed_at = datetime.now(timezone.utc)
+        repo.add_agent_event(
+            job_id=job.id,
+            node_name="synthesize_report",
+            event_type="workflow_completed",
+            status="completed",
+            output_metadata={
+                "evidence_count": len(final_report.get("supporting_evidence") or []),
+                "retrieval_pass": result.get("retrieval_pass"),
+            },
+        )
+        await repo.commit()
+
+    async def execute_job(
+        self,
+        session: AsyncSession,
+        job_id: UUID,
+        *,
+        require_approval: bool = False,
+    ) -> dict[str, Any]:
+        """Run a research job with PostgreSQL checkpointing; pauses if approval is required."""
+        repo = ResearchRepository(session)
+        job = await repo.get_job_by_id(job_id)
+        if job is None:
+            raise ValueError(f"ResearchJob '{job_id}' not found")
+
+        conversation = await repo.get_conversation_by_id(job.conversation_id)
+        conversation_summary = conversation.summary if conversation else None
+
+        job.status = "running"
+        job.started_at = job.started_at or datetime.now(timezone.utc)
+        job.progress = 10
+        await repo.commit()
+
+        initial_state = {
+            "query": job.query,
+            "season": job.season,
+            "grand_prix": job.grand_prix,
+            "thread_id": job.thread_id,
+            "conversation_summary": conversation_summary,
+            "require_approval": require_approval,
+        }
+        config = get_thread_config(job.thread_id)
+
+        try:
+            if self._compiled_graph is not None:
+                result = await self._compiled_graph.ainvoke(initial_state, config=config)
+            else:
+                from app.graph.workflow import build_research_graph
+
+                async with postgres_checkpointer() as checkpointer:
+                    graph = build_research_graph(checkpointer=checkpointer)
+                    result = await graph.ainvoke(initial_state, config=config)
+        except Exception as exc:
+            job.status = "failed"
+            job.error_message = str(exc)
+            job.completed_at = datetime.now(timezone.utc)
+            repo.add_agent_event(
+                job_id=job.id,
+                node_name="workflow",
+                event_type="workflow_failed",
+                status="failed",
+                error_message=str(exc),
+            )
+            await repo.commit()
+            raise
+
+        interrupt_payload = _extract_interrupt_payload(result)
+        if interrupt_payload is not None:
+            job.status = "waiting_for_approval"
+            job.progress = 25
+            job.research_plan = result.get("plan")
+            repo.add_agent_event(
+                job_id=job.id,
+                node_name="approval_gate",
+                event_type="approval_interrupt",
+                status="waiting_for_approval",
+                output_metadata=interrupt_payload,
+            )
+            await repo.commit()
+            return {"status": "waiting_for_approval", "interrupt": interrupt_payload}
+
+        await self._persist_completion(repo, job, result)
+        return {"status": job.status, "interrupt": None}
+
+    async def resume_job(
+        self,
+        session: AsyncSession,
+        job_id: UUID,
+        *,
+        approved: bool,
+        comment: str | None = None,
+    ) -> dict[str, Any]:
+        """Resume an interrupted research job on the same thread_id with the human decision."""
+        repo = ResearchRepository(session)
+        job = await repo.get_job_by_id(job_id)
+        if job is None:
+            raise ValueError(f"ResearchJob '{job_id}' not found")
+
+        job.status = "running"
+        job.error_message = None
+        job.retry_count += 1
+        repo.add_agent_event(
+            job_id=job.id,
+            node_name="approval_gate",
+            event_type="approval_resumed",
+            status="running",
+            input_metadata={"approved": approved, "comment": comment},
+        )
+        await repo.commit()
+
+        config = get_thread_config(job.thread_id)
+        resume_cmd = Command(resume={"approved": approved, "comment": comment})
+
+        try:
+            if self._compiled_graph is not None:
+                result = await self._compiled_graph.ainvoke(resume_cmd, config=config)
+            else:
+                from app.graph.workflow import build_research_graph
+
+                async with postgres_checkpointer() as checkpointer:
+                    graph = build_research_graph(checkpointer=checkpointer)
+                    result = await graph.ainvoke(resume_cmd, config=config)
+        except Exception as exc:
+            job.status = "failed"
+            job.error_message = str(exc)
+            job.completed_at = datetime.now(timezone.utc)
+            await repo.commit()
+            raise
+
+        await self._persist_completion(repo, job, result)
+        return {"status": job.status}

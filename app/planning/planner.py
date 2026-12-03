@@ -104,6 +104,7 @@ class ResearchPlanner:
         query: str,
         season: int | None = None,
         grand_prix: str | None = None,
+        conversation_summary: str | None = None,
     ) -> ValidatedResearchPlan:
         """Generate and validate a structured research plan for a query."""
         # Always enforce season support upfront before invoking the LLM.
@@ -113,6 +114,7 @@ class ResearchPlanner:
             query=query,
             season=season,
             grand_prix=grand_prix,
+            conversation_summary=conversation_summary,
         )
 
         try:
