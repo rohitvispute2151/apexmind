@@ -1,3 +1,11 @@
+from app.services.llm import (
+    LLMConfigurationError,
+    LLMError,
+    LLMHTTPError,
+    LLMResponseFormatError,
+    LLMService,
+    LLMTimeoutError,
+)
 from app.services.openf1 import (
     OpenF1Error,
     OpenF1HTTPError,
@@ -18,6 +26,12 @@ from app.services.openf1_schemas import (
 
 __all__ = [
     "DriverInfo",
+    "LLMConfigurationError",
+    "LLMError",
+    "LLMHTTPError",
+    "LLMResponseFormatError",
+    "LLMService",
+    "LLMTimeoutError",
     "LapData",
     "OpenF1Error",
     "OpenF1HTTPError",

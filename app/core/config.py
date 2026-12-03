@@ -16,6 +16,14 @@ class Settings(BaseSettings):
     secret_key: SecretStr
     OPENF1_BASE_URL: str = "https://api.openf1.org/v1"
 
+    llm_provider: str = "openai"
+    llm_model: str = "gpt-4o-mini"
+    llm_api_key: SecretStr | None = None
+    llm_base_url: str = "https://api.openai.com/v1"
+    llm_timeout_seconds: float = 30.0
+    llm_temperature: float = 0.0
+    llm_max_tokens: int = 1200
+
 
 @lru_cache
 def get_settings() -> Settings:

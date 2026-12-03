@@ -3,11 +3,12 @@
 import argparse
 import asyncio
 import json
-
 from app.services.openf1 import OpenF1Service
 
 
-async def fetch_grand_prix(year: int, grand_prix: str, driver_number: int | None) -> None:
+async def fetch_grand_prix(
+    year: int, grand_prix: str, driver_number: int | None
+) -> None:
     async with OpenF1Service() as openf1:
         session = await openf1.find_race_session(year, grand_prix)
         drivers = await openf1.get_session_drivers(session.session_key)
@@ -33,7 +34,9 @@ async def fetch_grand_prix(year: int, grand_prix: str, driver_number: int | None
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Fetch historical F1 race data from OpenF1")
+    parser = argparse.ArgumentParser(
+        description="Fetch historical F1 race data from OpenF1"
+    )
     parser.add_argument("--year", type=int, default=2024)
     parser.add_argument("--gp", type=str, default="Abu Dhabi")
     parser.add_argument("--driver", type=int, default=None)
