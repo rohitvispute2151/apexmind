@@ -74,6 +74,9 @@ class ThreadHistoryResponse(BaseModel):
     thread_id: str
     conversation_id: UUID
     summary: str | None = None
+    total: int
+    limit: int
+    offset: int
     jobs: list[ResearchStatusResponse]
 
 

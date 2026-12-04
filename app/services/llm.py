@@ -1,6 +1,7 @@
-"""Configurable async LLM service supporting structured JSON responses."""
+"""Configurable async LLM service with Google Gemini primary and Groq fallback."""
 
 import json
+from dataclasses import dataclass
 from typing import Any, TypeVar
 
 import httpx
@@ -12,6 +13,12 @@ from app.core.logging import get_logger
 logger = get_logger(__name__)
 
 SchemaT = TypeVar("SchemaT", bound=BaseModel)
+
+DEFAULT_BASE_URLS: dict[str, str] = {
+    "gemini": "https://generativelanguage.googleapis.com/v1beta",
+    "groq": "https://api.groq.com/openai/v1",
+    "openai": "https://api.openai.com/v1",
+}
 
 
 class LLMError(Exception):
@@ -38,8 +45,16 @@ class LLMResponseFormatError(LLMError):
     """Raised when the LLM returns malformed JSON or schema-invalid output."""
 
 
+@dataclass(frozen=True)
+class _ProviderTarget:
+    provider: str
+    model: str
+    api_key: str | None
+    base_url: str
+
+
 class LLMService:
-    """Configurable LLM client supporting OpenAI-compatible and Gemini endpoints."""
+    """Configurable LLM client supporting Google Gemini (primary) and Groq (fallback)."""
 
     def __init__(
         self,
@@ -49,6 +64,10 @@ class LLMService:
         model: str | None = None,
         api_key: str | None = None,
         base_url: str | None = None,
+        fallback_provider: str | None = None,
+        fallback_model: str | None = None,
+        fallback_api_key: str | None = None,
+        fallback_base_url: str | None = None,
         timeout_seconds: float | None = None,
         temperature: float | None = None,
         max_tokens: int | None = None,
@@ -57,12 +76,31 @@ class LLMService:
         cfg = settings or get_settings()
         self.provider = (provider or cfg.llm_provider).lower()
         self.model = model or cfg.llm_model
+        primary_secret = cfg.gemini_api_key or cfg.llm_api_key
         self.api_key = (
             api_key
             if api_key is not None
-            else (cfg.llm_api_key.get_secret_value() if cfg.llm_api_key else None)
+            else (primary_secret.get_secret_value() if primary_secret else None)
         )
-        self.base_url = (base_url or cfg.llm_base_url).rstrip("/")
+        default_primary_url = DEFAULT_BASE_URLS.get(self.provider, cfg.llm_base_url)
+        self.base_url = (base_url or default_primary_url).rstrip("/")
+
+        self.fallback_provider = (
+            fallback_provider
+            if fallback_provider is not None
+            else (cfg.llm_fallback_provider.lower() if cfg.llm_fallback_provider else None)
+        )
+        self.fallback_model = fallback_model or cfg.llm_fallback_model
+        self.fallback_api_key = (
+            fallback_api_key
+            if fallback_api_key is not None
+            else (cfg.groq_api_key.get_secret_value() if cfg.groq_api_key else None)
+        )
+        default_fallback_url = (
+            DEFAULT_BASE_URLS.get(self.fallback_provider or "", cfg.groq_base_url)
+        )
+        self.fallback_base_url = (fallback_base_url or default_fallback_url).rstrip("/")
+
         self.timeout_seconds = (
             timeout_seconds if timeout_seconds is not None else cfg.llm_timeout_seconds
         )
@@ -95,31 +133,14 @@ class LLMService:
             text = "\n".join(lines).strip()
         return text
 
-    async def complete_json(
-        self,
-        *,
-        system_prompt: str,
-        user_prompt: str,
-        response_schema: type[SchemaT],
+    def _parse_and_validate(
+        self, raw_content: str, response_schema: type[SchemaT]
     ) -> SchemaT:
-        """Send a prompt and validate the returned JSON against response_schema."""
-        if not self.api_key:
-            raise LLMConfigurationError(
-                "LLM API key is not configured (set APP_LLM_API_KEY)"
-            )
-
-        raw_content = await self._call_provider(
-            system_prompt=system_prompt,
-            user_prompt=user_prompt,
-            json_schema=response_schema.model_json_schema(),
-        )
         cleaned = self._strip_json_fences(raw_content)
         try:
             payload = json.loads(cleaned)
         except json.JSONDecodeError as exc:
-            raise LLMResponseFormatError(
-                f"LLM returned invalid JSON: {exc}"
-            ) from exc
+            raise LLMResponseFormatError(f"LLM returned invalid JSON: {exc}") from exc
 
         try:
             return response_schema.model_validate(payload)
@@ -128,50 +149,128 @@ class LLMService:
                 f"LLM output failed schema validation: {exc}"
             ) from exc
 
-    async def _call_provider(
+    async def complete_json(
         self,
         *,
         system_prompt: str,
         user_prompt: str,
+        response_schema: type[SchemaT],
+    ) -> SchemaT:
+        """Send a prompt to primary LLM (Gemini) with automatic fallback (Groq)."""
+        primary = _ProviderTarget(
+            provider=self.provider,
+            model=self.model,
+            api_key=self.api_key,
+            base_url=self.base_url,
+        )
+        fallback = (
+            _ProviderTarget(
+                provider=self.fallback_provider,
+                model=self.fallback_model,
+                api_key=self.fallback_api_key,
+                base_url=self.fallback_base_url,
+            )
+            if self.fallback_provider and self.fallback_api_key
+            else None
+        )
+
+        if not primary.api_key and fallback is None:
+            raise LLMConfigurationError(
+                "No LLM API key configured (set APP_GEMINI_API_KEY / APP_LLM_API_KEY or APP_GROQ_API_KEY)"
+            )
+
+        json_schema = response_schema.model_json_schema()
+
+        if primary.api_key:
+            try:
+                raw_content = await self._call_target(
+                    target=primary,
+                    system_prompt=system_prompt,
+                    user_prompt=user_prompt,
+                    json_schema=json_schema,
+                )
+                return self._parse_and_validate(raw_content, response_schema)
+            except LLMError as exc:
+                if fallback is None:
+                    raise
+                logger.warning(
+                    "Primary LLM provider failed, falling back",
+                    extra={"path": f"{primary.provider}->{fallback.provider}"},
+                )
+                raw_content = await self._call_target(
+                    target=fallback,
+                    system_prompt=system_prompt,
+                    user_prompt=user_prompt,
+                    json_schema=json_schema,
+                )
+                return self._parse_and_validate(raw_content, response_schema)
+
+        assert fallback is not None
+        logger.info(
+            "Primary LLM API key missing; using fallback provider",
+            extra={"path": fallback.provider},
+        )
+        raw_content = await self._call_target(
+            target=fallback,
+            system_prompt=system_prompt,
+            user_prompt=user_prompt,
+            json_schema=json_schema,
+        )
+        return self._parse_and_validate(raw_content, response_schema)
+
+    async def _call_target(
+        self,
+        *,
+        target: _ProviderTarget,
+        system_prompt: str,
+        user_prompt: str,
         json_schema: dict[str, Any],
     ) -> str:
-        if self.provider in {"openai", "openai_compatible"}:
+        if target.provider == "gemini":
+            return await self._call_gemini(
+                target=target,
+                system_prompt=system_prompt,
+                user_prompt=user_prompt,
+            )
+        if target.provider in {"groq", "openai", "openai_compatible"}:
             return await self._call_openai_compatible(
+                target=target,
                 system_prompt=system_prompt,
                 user_prompt=user_prompt,
                 json_schema=json_schema,
             )
-        if self.provider == "gemini":
-            return await self._call_gemini(
-                system_prompt=system_prompt,
-                user_prompt=user_prompt,
-            )
-        raise LLMConfigurationError(f"Unsupported LLM provider: '{self.provider}'")
+        raise LLMConfigurationError(f"Unsupported LLM provider: '{target.provider}'")
 
     async def _call_openai_compatible(
         self,
         *,
+        target: _ProviderTarget,
         system_prompt: str,
         user_prompt: str,
         json_schema: dict[str, Any],
     ) -> str:
-        url = f"{self.base_url}/chat/completions"
+        url = f"{target.base_url}/chat/completions"
         headers = {
-            "Authorization": f"Bearer {self.api_key}",
+            "Authorization": f"Bearer {target.api_key}",
             "Content-Type": "application/json",
         }
-        body: dict[str, Any] = {
-            "model": self.model,
-            "temperature": self.temperature,
-            "max_tokens": self.max_tokens,
-            "response_format": {
+        response_format: dict[str, Any] = (
+            {"type": "json_object"}
+            if target.provider == "groq"
+            else {
                 "type": "json_schema",
                 "json_schema": {
                     "name": "research_plan",
                     "strict": False,
                     "schema": json_schema,
                 },
-            },
+            }
+        )
+        body: dict[str, Any] = {
+            "model": target.model,
+            "temperature": self.temperature,
+            "max_tokens": self.max_tokens,
+            "response_format": response_format,
             "messages": [
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": user_prompt},
@@ -182,13 +281,19 @@ class LLMService:
             return data["choices"][0]["message"]["content"]
         except (KeyError, IndexError, TypeError) as exc:
             raise LLMResponseFormatError(
-                f"Unexpected OpenAI response structure: {data}"
+                f"Unexpected {target.provider} response structure: {data}"
             ) from exc
 
-    async def _call_gemini(self, *, system_prompt: str, user_prompt: str) -> str:
+    async def _call_gemini(
+        self,
+        *,
+        target: _ProviderTarget,
+        system_prompt: str,
+        user_prompt: str,
+    ) -> str:
         url = (
-            f"{self.base_url}/models/{self.model}:generateContent"
-            f"?key={self.api_key}"
+            f"{target.base_url}/models/{target.model}:generateContent"
+            f"?key={target.api_key}"
         )
         headers = {"Content-Type": "application/json"}
         body: dict[str, Any] = {

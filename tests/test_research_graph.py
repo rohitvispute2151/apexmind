@@ -255,6 +255,27 @@ class TestResearchGraph(unittest.IsolatedAsyncioTestCase):
         checked_no_data = _verify_claim_against_data(no_data, retrieved)
         self.assertEqual(checked_no_data.verification_status, "unsupported")
 
+    async def test_tyre_analyst_handles_single_clean_lap_stint(self) -> None:
+        from app.graph.analysts import tyre_analyst_node
+
+        out = await tyre_analyst_node(
+            {
+                "retrieved_data": {
+                    "session": {"session_key": 9662},
+                    "drivers": [{"driver_number": 4, "name_acronym": "NOR", "team_name": "McLaren"}],
+                    "stints": {"4": [{"stint_number": 1, "compound": "SOFT", "lap_start": 1, "lap_end": 1}]},
+                    "laps": {"4": [{"lap_number": 1, "lap_duration": 90.5, "is_pit_out_lap": False}]},
+                    "race_control": [],
+                    "weather": [],
+                }
+            }
+        )
+        self.assertEqual(len(out["tyre_analysis_output"]["claims"]), 1)
+        self.assertEqual(
+            out["tyre_analysis_output"]["claims"][0]["supporting_data"]["late_minus_early_seconds"],
+            0.0,
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

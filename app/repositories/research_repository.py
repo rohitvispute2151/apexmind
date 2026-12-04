@@ -4,7 +4,7 @@ from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import (
@@ -145,13 +145,44 @@ class ResearchRepository:
             )
         )
 
-    async def list_jobs_by_thread_id(self, thread_id: str) -> list[ResearchJob]:
+    async def list_jobs_by_thread_id(
+        self,
+        thread_id: str,
+        *,
+        status: str | None = None,
+        limit: int = 20,
+        offset: int = 0,
+    ) -> tuple[list[ResearchJob], int]:
+        filters = [ResearchJob.thread_id == thread_id]
+        if status is not None:
+            filters.append(ResearchJob.status == status)
+
+        total = int(
+            await self._session.scalar(
+                select(func.count()).select_from(ResearchJob).where(*filters)
+            )
+            or 0
+        )
         result = await self._session.scalars(
             select(ResearchJob)
-            .where(ResearchJob.thread_id == thread_id)
-            .order_by(ResearchJob.created_at.asc())
+            .where(*filters)
+            .order_by(ResearchJob.created_at.desc())
+            .limit(limit)
+            .offset(offset)
         )
-        return list(result.all())
+        return list(result.all()), total
+
+    async def get_conversation_for_thread(
+        self, thread_id: str
+    ) -> Conversation | None:
+        conversation_id = await self._session.scalar(
+            select(ResearchJob.conversation_id)
+            .where(ResearchJob.thread_id == thread_id)
+            .limit(1)
+        )
+        if conversation_id is None:
+            return None
+        return await self._session.get(Conversation, conversation_id)
 
     async def commit(self) -> None:
         await self._session.commit()

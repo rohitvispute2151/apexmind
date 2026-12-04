@@ -21,9 +21,11 @@ logging.basicConfig(
 
 def create_mcp_server(
     service_factory: Callable[[], OpenF1Service] = OpenF1Service,
+    *,
+    port: int = 8001,
 ) -> FastMCP:
     """Create and configure the FastMCP server wrapping OpenF1Service."""
-    mcp = FastMCP("Apexmind OpenF1")
+    mcp = FastMCP("Apexmind OpenF1", port=port)
 
     @mcp.tool(
         name="find_race_session",
@@ -119,8 +121,14 @@ def main() -> None:
         default="stdio",
         help="MCP transport protocol",
     )
+    parser.add_argument(
+        "--port",
+        type=int,
+        default=8001,
+        help="Port for HTTP/SSE MCP transports (default: 8001)",
+    )
     args = parser.parse_args()
-    server = create_mcp_server()
+    server = create_mcp_server(port=args.port)
     server.run(transport=args.transport)
 
 

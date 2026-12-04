@@ -2,12 +2,16 @@
 
 import asyncio
 import sys
-from collections.abc import Coroutine
+from collections.abc import AsyncIterator, Coroutine
+from contextlib import asynccontextmanager
 from typing import Any, TypeVar
 from uuid import UUID
 
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.pool import NullPool
+
+from app.core.config import get_settings
 from app.core.logging import get_logger
-from app.db.session import SessionLocal
 from app.services.research_runner import ResearchRunner
 from app.worker.celery_app import celery_app
 
@@ -23,9 +27,26 @@ def _run_async(coro: Coroutine[Any, Any, T]) -> T:
     return asyncio.run(coro)
 
 
+@asynccontextmanager
+async def _worker_session() -> AsyncIterator[AsyncSession]:
+    """Create a loop-local AsyncSession so connections are never shared across asyncio.run() calls."""
+    settings = get_settings()
+    worker_engine = create_async_engine(
+        str(settings.database_url),
+        poolclass=NullPool,
+        echo=settings.db_echo,
+    )
+    session_maker = async_sessionmaker(worker_engine, expire_on_commit=False)
+    try:
+        async with session_maker() as session:
+            yield session
+    finally:
+        await worker_engine.dispose()
+
+
 async def _execute_job_async(job_id: str, require_approval: bool) -> dict[str, Any]:
     runner = ResearchRunner()
-    async with SessionLocal() as session:
+    async with _worker_session() as session:
         return await runner.execute_job(
             session,
             UUID(job_id),
@@ -37,7 +58,7 @@ async def _resume_job_async(
     job_id: str, approved: bool, comment: str | None
 ) -> dict[str, Any]:
     runner = ResearchRunner()
-    async with SessionLocal() as session:
+    async with _worker_session() as session:
         return await runner.resume_job(
             session,
             UUID(job_id),

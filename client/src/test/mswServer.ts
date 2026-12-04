@@ -1,0 +1,71 @@
+import { http, HttpResponse } from "msw";
+import { setupServer } from "msw/node";
+import captured from "../../fixtures/captured_responses.json";
+
+const BASE = "http://localhost:8000";
+
+export const defaultHandlers = [
+  http.get(`${BASE}/health`, () =>
+    HttpResponse.json(captured.health_200.body, {
+      status: captured.health_200.status,
+    })
+  ),
+  http.post(`${BASE}/api/v1/research`, () =>
+    HttpResponse.json(captured.create_research_queued_202.body, {
+      status: captured.create_research_queued_202.status,
+    })
+  ),
+  http.get(`${BASE}/api/v1/research/:jobId`, ({ params }) => {
+    const id = String(params.jobId);
+    if (id === captured.job_status_waiting_approval_200.body.job_id) {
+      return HttpResponse.json(captured.job_status_waiting_approval_200.body, {
+        status: 200,
+      });
+    }
+    if (id === captured.job_status_queued_200.body.job_id) {
+      return HttpResponse.json(captured.job_status_queued_200.body, {
+        status: 200,
+      });
+    }
+    if (id === captured.job_status_completed_200.body.job_id) {
+      return HttpResponse.json(captured.job_status_completed_200.body, {
+        status: 200,
+      });
+    }
+    return HttpResponse.json(captured.job_status_404.body, { status: 404 });
+  }),
+  http.get(`${BASE}/api/v1/research/:jobId/report`, ({ params }) => {
+    const id = String(params.jobId);
+    if (id === captured.job_report_200.body.job_id) {
+      return HttpResponse.json(captured.job_report_200.body, { status: 200 });
+    }
+    if (id === captured.job_status_queued_200.body.job_id) {
+      return HttpResponse.json(captured.job_report_409.body, { status: 409 });
+    }
+    return HttpResponse.json(captured.job_report_404.body, { status: 404 });
+  }),
+  http.get(`${BASE}/api/v1/research/:jobId/report/markdown`, () =>
+    new HttpResponse(captured.job_report_200.body.markdown_content ?? "", {
+      status: 200,
+      headers: { "Content-Type": "text/markdown" },
+    })
+  ),
+  http.post(`${BASE}/api/v1/research/:jobId/resume`, ({ params }) => {
+    const id = String(params.jobId);
+    if (id === captured.job_status_waiting_approval_200.body.job_id) {
+      return HttpResponse.json(captured.job_resume_rejected_202.body, {
+        status: 202,
+      });
+    }
+    return HttpResponse.json(captured.job_resume_409.body, { status: 409 });
+  }),
+  http.get(`${BASE}/api/v1/research/threads/:threadId/history`, ({ params }) => {
+    const tid = String(params.threadId);
+    if (tid === captured.thread_history_200.body.thread_id) {
+      return HttpResponse.json(captured.thread_history_200.body, { status: 200 });
+    }
+    return HttpResponse.json(captured.thread_history_404.body, { status: 404 });
+  }),
+];
+
+export const server = setupServer(...defaultHandlers);

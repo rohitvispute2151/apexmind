@@ -44,7 +44,7 @@ async def synthesize_report_node(state: ResearchGraphState) -> dict[str, Any]:
     title = f"{season} {gp_name} Strategy & Performance Report".strip()
 
     executive_summary = (
-        f"Research question: {state['query']}\n"
+        f"Research question: {state['query']} — "
         f"Verified {len(verification.verified_claims)} evidence-backed claim(s) across "
         f"race context, pit-stop strategy, and tyre stint performance"
         + (
@@ -54,9 +54,13 @@ async def synthesize_report_node(state: ResearchGraphState) -> dict[str, Any]:
         )
     )
 
-    race_context = "\n".join(race_out.findings) or race_out.summary
-    team_strategy_comparison = "\n".join(strategy_out.findings) or strategy_out.summary
-    tyre_and_stint_analysis = "\n".join(tyre_out.findings) or tyre_out.summary
+    race_findings = race_out.findings or [race_out.summary]
+    strategy_findings = strategy_out.findings or [strategy_out.summary]
+    tyre_findings = tyre_out.findings or [tyre_out.summary]
+
+    race_context = " ".join(race_findings)
+    team_strategy_comparison = " ".join(strategy_findings)
+    tyre_and_stint_analysis = " ".join(tyre_findings)
 
     decisive_moments = race_out.timeline[:10]
     if not decisive_moments:
@@ -88,11 +92,11 @@ async def synthesize_report_node(state: ResearchGraphState) -> dict[str, Any]:
         "## Executive Summary",
         executive_summary,
         "## Race Context",
-        race_context,
+        "\n".join(f"- {item}" for item in race_findings),
         "## Team Strategy Comparison",
-        team_strategy_comparison,
+        "\n".join(f"- {item}" for item in strategy_findings),
         "## Tyre and Stint Analysis",
-        tyre_and_stint_analysis,
+        "\n".join(f"- {item}" for item in tyre_findings),
         "## Decisive Strategic Moments",
         "\n".join(f"- {m}" for m in decisive_moments) or "- None identified from available data.",
         "## Supporting Evidence and Source References",

@@ -1,6 +1,8 @@
+from typing import Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Body, Depends, HTTPException, status
+from fastapi import APIRouter, Body, Depends, HTTPException, Query, status
+from fastapi.responses import PlainTextResponse
 
 from app.api.dependencies import get_research_service
 from app.api.schemas.research import (
@@ -24,6 +26,31 @@ from app.services.research_service import (
 research = APIRouter(prefix="/research", tags=["research"])
 
 
+@research.get(
+    "/{job_id}/report/markdown",
+    response_class=PlainTextResponse,
+    status_code=status.HTTP_200_OK,
+)
+async def get_research_report_markdown(
+    job_id: UUID,
+    service: ResearchService = Depends(get_research_service),
+) -> PlainTextResponse:
+    try:
+        report = await service.get_job_report(job_id)
+    except (JobNotFoundError, ReportNotFoundError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)
+        ) from exc
+    except ReportNotReadyError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail=str(exc)
+        ) from exc
+    return PlainTextResponse(
+        content=report.markdown_content or "",
+        media_type="text/markdown",
+    )
+
+
 @research.post(
     "",
     response_model=ResearchCreateResponse,
@@ -43,10 +70,23 @@ async def create_research_job(
 )
 async def get_thread_history(
     thread_id: str,
+    job_status: Literal[
+        "queued",
+        "running",
+        "waiting_for_approval",
+        "completed",
+        "failed",
+        "cancelled",
+    ]
+    | None = Query(default=None, alias="status"),
+    limit: int = Query(default=20, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
     service: ResearchService = Depends(get_research_service),
 ) -> ThreadHistoryResponse:
     try:
-        return await service.get_thread_history(thread_id)
+        return await service.get_thread_history(
+            thread_id, status=job_status, limit=limit, offset=offset
+        )
     except ThreadNotFoundError as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)
@@ -89,6 +129,31 @@ async def get_research_report(
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail=str(exc)
         ) from exc
+
+
+@research.get(
+    "/{job_id}/report/markdown",
+    response_class=PlainTextResponse,
+    status_code=status.HTTP_200_OK,
+)
+async def get_research_report_markdown(
+    job_id: UUID,
+    service: ResearchService = Depends(get_research_service),
+) -> PlainTextResponse:
+    try:
+        report = await service.get_job_report(job_id)
+    except (JobNotFoundError, ReportNotFoundError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)
+        ) from exc
+    except ReportNotReadyError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail=str(exc)
+        ) from exc
+    return PlainTextResponse(
+        content=report.markdown_content or "",
+        media_type="text/markdown",
+    )
 
 
 @research.post(

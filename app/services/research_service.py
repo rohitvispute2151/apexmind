@@ -102,6 +102,7 @@ class ResearchService:
     async def create_research_job(
         self, request: ResearchRequest
     ) -> ResearchCreateResponse:
+        print("request.idempotency_key", request.idempotency_key)
         if request.idempotency_key:
             existing = await self._repo.get_job_by_idempotency_key(
                 request.idempotency_key
@@ -224,17 +225,29 @@ class ResearchService:
             task_id=task_id,
         )
 
-    async def get_thread_history(self, thread_id: str) -> ThreadHistoryResponse:
-        jobs = await self._repo.list_jobs_by_thread_id(thread_id)
-        if not jobs:
+    async def get_thread_history(
+        self,
+        thread_id: str,
+        *,
+        status: str | None = None,
+        limit: int = 20,
+        offset: int = 0,
+    ) -> ThreadHistoryResponse:
+        conversation = await self._repo.get_conversation_for_thread(thread_id)
+        if conversation is None:
             raise ThreadNotFoundError(
                 f"No research history found for thread '{thread_id}'"
             )
 
-        conversation = await self._repo.get_conversation_by_id(jobs[0].conversation_id)
+        jobs, total = await self._repo.list_jobs_by_thread_id(
+            thread_id, status=status, limit=limit, offset=offset
+        )
         return ThreadHistoryResponse(
             thread_id=thread_id,
-            conversation_id=jobs[0].conversation_id,
-            summary=conversation.summary if conversation else None,
+            conversation_id=conversation.id,
+            summary=conversation.summary,
+            total=total,
+            limit=limit,
+            offset=offset,
             jobs=[self.to_status_response(job) for job in jobs],
         )

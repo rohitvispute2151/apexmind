@@ -316,9 +316,13 @@ async def tyre_analyst_node(state: ResearchGraphState) -> dict[str, Any]:
 
             if clean_times:
                 avg_time = mean(clean_times)
-                first_half = mean(clean_times[: max(1, len(clean_times) // 2)])
-                second_half = mean(clean_times[max(1, len(clean_times) // 2) :])
-                delta = round(second_half - first_half, 3)
+                if len(clean_times) >= 2:
+                    mid = len(clean_times) // 2
+                    first_half = mean(clean_times[:mid])
+                    second_half = mean(clean_times[mid:])
+                    delta = round(second_half - first_half, 3)
+                else:
+                    delta = 0.0
 
                 # Never claim tyre degradation caused a slowdown without noting confounders!
                 if len(clean_times) >= 4 and delta > 0.4 and not rain_present:

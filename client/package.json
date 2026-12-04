@@ -1,0 +1,46 @@
+{
+  "name": "apexmind-client",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vue-tsc --noEmit && vite build",
+    "preview": "vite preview --host 127.0.0.1 --port 4173",
+    "typecheck": "vue-tsc --noEmit",
+    "lint": "eslint .",
+    "gen:api": "openapi-typescript ./openapi.json -o ./src/api/generated/schema.d.ts",
+    "test:unit": "vitest run",
+    "test:contract": "vitest run src/api/contract.test.ts",
+    "test:e2e": "playwright test",
+    "test:lhci": "lhci autorun"
+  },
+  "dependencies": {
+    "@tanstack/vue-query": "^5.74.3",
+    "@tanstack/vue-virtual": "^3.13.6",
+    "openapi-fetch": "^0.13.5",
+    "pinia": "^3.0.1",
+    "vue": "^3.5.13",
+    "vue-router": "^4.5.0",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.10.2",
+    "@eslint/js": "^9.24.0",
+    "@lhci/cli": "^0.14.0",
+    "@playwright/test": "^1.52.0",
+    "@types/node": "^22.14.0",
+    "@vitejs/plugin-vue": "^5.2.3",
+    "@vue/test-utils": "^2.4.6",
+    "eslint": "^9.24.0",
+    "eslint-plugin-vue": "^10.0.0",
+    "jsdom": "^26.1.0",
+    "msw": "^2.7.5",
+    "openapi-typescript": "^7.6.1",
+    "typescript": "^5.8.2",
+    "typescript-eslint": "^8.29.1",
+    "vite": "^6.2.5",
+    "vitest": "^3.1.1",
+    "vue-tsc": "^2.2.8"
+  }
+}

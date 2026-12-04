@@ -1,0 +1,45 @@
+name: ApexMind Client CI
+
+on:
+  push:
+    paths:
+      - "client/**"
+  pull_request:
+    paths:
+      - "client/**"
+
+jobs:
+  verify-client:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Typecheck (vue-tsc strict)
+        run: bun run typecheck
+
+      - name: Lint (ESLint)
+        run: bun run lint
+
+      - name: Contract & Unit Tests (Vitest + MSW)
+        run: bun run test:unit
+
+      - name: Build production bundle
+        run: bun run build
+
+      - name: Install Playwright browsers
+        run: bunx playwright install chromium
+
+      - name: Run Playwright E2E, Visual & Axe-core checks
+        run: bun run test:e2e
+
+      - name: Run Lighthouse CI performance budgets
+        run: bun run test:lhci

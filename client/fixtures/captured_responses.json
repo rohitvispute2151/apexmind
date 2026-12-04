@@ -1,0 +1,805 @@
+{
+  "health_200": {
+    "status": 200,
+    "body": {
+      "status": "ok",
+      "database": "connected"
+    }
+  },
+  "job_status_completed_200": {
+    "status": 200,
+    "body": {
+      "job_id": "bf1763a8-0a57-4e9e-b4f4-2f5596e5a815",
+      "conversation_id": "13a21d95-236b-40da-9555-943317290e0e",
+      "thread_id": "thread-2f67f454-14c9-4df6-b197-7dac5d91140e",
+      "query": "Analyse the 2024 Abu Dhabi Grand Prix. Compare the race strategies of McLaren and Ferrari, identify the decisive strategic moments, and explain how tyre choices affected the result.",
+      "season": 2025,
+      "grand_prix": "Abu Dhabi grand prix 2025",
+      "status": "completed",
+      "progress": 100,
+      "error_message": null,
+      "retry_count": 2,
+      "started_at": "2026-12-04T05:39:15.555000Z",
+      "completed_at": "2026-12-04T05:40:38.857006Z",
+      "created_at": "2026-12-04T05:38:55.249107Z",
+      "updated_at": "2026-12-04T05:40:38.828017Z"
+    }
+  },
+  "job_report_200": {
+    "status": 200,
+    "body": {
+      "id": "08b9e38c-9a3f-4273-9090-a965fbe0d99d",
+      "job_id": "bf1763a8-0a57-4e9e-b4f4-2f5596e5a815",
+      "title": "2025 Yas Island Strategy & Performance Report",
+      "executive_summary": "Research question: Analyse the 2024 Abu Dhabi Grand Prix. Compare the race strategies of McLaren and Ferrari, identify the decisive strategic moments, and explain how tyre choices affected the result.\nVerified 24 evidence-backed claim(s) across race context, pit-stop strategy, and tyre stint performance.",
+      "report_data": {
+        "title": "2025 Yas Island Strategy & Performance Report",
+        "race_context": "Session 9839 resolved for 2025 Yas Island (Race).\nExtracted 16 key race-control events out of 109 messages.\nNOR (McLaren) completed 58 recorded laps (best: Lap 48 at 86.818s).\nLEC (Ferrari) completed 58 recorded laps (best: Lap 45 at 86.725s).\nHAM (Ferrari) completed 58 recorded laps (best: Lap 36 at 88.094s).\nPIA (McLaren) completed 58 recorded laps (best: Lap 44 at 86.765s).",
+        "markdown_content": "# 2025 Yas Island Strategy & Performance Report\n\n## Executive Summary\n\nResearch question: Analyse the 2024 Abu Dhabi Grand Prix. Compare the race strategies of McLaren and Ferrari, identify the decisive strategic moments, and explain how tyre choices affected the result.\nVerified 24 evidence-backed claim(s) across race context, pit-stop strategy, and tyre stint performance.\n\n## Race Context\n\nSession 9839 resolved for 2025 Yas Island (Race).\nExtracted 16 key race-control events out of 109 messages.\nNOR (McLaren) completed 58 recorded laps (best: Lap 48 at 86.818s).\nLEC (Ferrari) completed 58 recorded laps (best: Lap 45 at 86.725s).\nHAM (Ferrari) completed 58 recorded laps (best: Lap 36 at 88.094s).\nPIA (McLaren) completed 58 recorded laps (best: Lap 44 at 86.765s).\n\n## Team Strategy Comparison\n\nHAM (Ferrari) pitted on Lap 8 (21.60s).\nNOR (McLaren) pitted on Lap 16 (21.32s).\nLEC (Ferrari) pitted on Lap 16 (21.69s).\nHAM (Ferrari) pitted on Lap 31 (21.42s).\nLEC (Ferrari) pitted on Lap 39 (20.90s).\nNOR (McLaren) pitted on Lap 40 (21.41s).\nPIA (McLaren) pitted on Lap 41 (21.57s).\nNOR (McLaren) ran 3 stint(s) with lengths [16, 24, 18].\nLEC (Ferrari) ran 3 stint(s) with lengths [16, 23, 19].\nHAM (Ferrari) ran 3 stint(s) with lengths [8, 23, 27].\nPIA (McLaren) ran 2 stint(s) with lengths [41, 17].\n\n## Tyre and Stint Analysis\n\nNOR (McLaren) Stint 1 (MEDIUM, Laps 1-16): clean avg 89.889s over 15 laps; late-vs-early clean pace delta was +0.179s (no clear degradation signal).\nNOR (McLaren) Stint 2 (HARD, Laps 17-40): clean avg 88.552s over 23 laps; late-vs-early clean pace delta was -0.689s (no clear degradation signal).\nNOR (McLaren) Stint 3 (HARD, Laps 41-58): clean avg 87.439s over 17 laps; pace slowed by +0.481s from early to late clean stint laps (consistent with degradation, though traffic/fuel/driver pace may contribute).\nLEC (Ferrari) Stint 1 (MEDIUM, Laps 1-16): clean avg 90.001s over 15 laps; late-vs-early clean pace delta was +0.327s (no clear degradation signal).\nLEC (Ferrari) Stint 2 (HARD, Laps 17-39): clean avg 88.758s over 22 laps; late-vs-early clean pace delta was -0.243s (no clear degradation signal).\nLEC (Ferrari) Stint 3 (MEDIUM, Laps 40-58): clean avg 87.502s over 18 laps; pace slowed by +0.893s from early to late clean stint laps (consistent with degradation, though traffic/fuel/driver pace may contribute).\nHAM (Ferrari) Stint 1 (SOFT, Laps 1-8): clean avg 90.731s over 7 laps; late-vs-early clean pace delta was +0.201s (no clear degradation signal).\nHAM (Ferrari) Stint 2 (HARD, Laps 9-31): clean avg 89.879s over 22 laps; pace slowed by +0.759s from early to late clean stint laps (consistent with degradation, though traffic/fuel/driver pace may contribute).\nHAM (Ferrari) Stint 3 (MEDIUM, Laps 32-58): clean avg 88.889s over 26 laps; pace slowed by +0.478s from early to late clean stint laps (consistent with degradation, though traffic/fuel/driver pace may contribute).\nPIA (McLaren) Stint 1 (HARD, Laps 1-41): clean avg 89.495s over 40 laps; late-vs-early clean pace delta was -0.225s (no clear degradation signal).\nPIA (McLaren) Stint 2 (MEDIUM, Laps 42-58): clean avg 87.438s over 16 laps; pace slowed by +0.711s from early to late clean stint laps (consistent with degradation, though traffic/fuel/driver pace may contribute).\n\n## Decisive Strategic Moments\n\n- Lap 1: [Flag] GREEN LIGHT - PIT EXIT OPEN\n- Lap 1: [Flag] DOUBLE YELLOW IN TRACK SECTOR 14\n- Lap 1: [Other] DRS DISABLED IN ZONE 1\n- Lap 1: [Other] DRS ENABLED IN ZONE 1\n- Lap 1: [Drs] DRS DISABLED\n- Lap 1: [Flag] GREEN LIGHT - PIT EXIT OPEN\n- Lap 2: [Drs] DRS ENABLED\n- Lap 14: [Other] FIA STEWARDS: 5 SECOND TIME PENALTY FOR CAR 30 (LAW) - DRIVING ERRATICALLY\n- Lap 27: [Other] FIA STEWARDS: PENALTY SERVED - 5 SECOND TIME PENALTY FOR CAR 30 (LAW) - DRIVING ERRATICALLY\n- Lap 29: [Other] FIA STEWARDS: 5 SECOND TIME PENALTY FOR CAR 22 (TSU) - MORE THAN ONE CHANGE OF DIRECTION\n\n## Supporting Evidence and Source References\n\n- [openf1:/sessions] (session=9839, confidence=1.00) Analyzed race session 9839 (2025 Yas Island).\n- [openf1:/race_control] (session=9839, confidence=0.95) Observed 16 notable race-control events across 109 messages.\n- [openf1:/pit] (session=9839, confidence=0.95) HAM (Ferrari) made a pit stop on Lap 8 (21.60s).\n- [openf1:/pit] (session=9839, confidence=0.95) NOR (McLaren) made a pit stop on Lap 16 (21.32s).\n- [openf1:/pit] (session=9839, confidence=0.95) LEC (Ferrari) made a pit stop on Lap 16 (21.69s).\n- [openf1:/pit] (session=9839, confidence=0.95) HAM (Ferrari) made a pit stop on Lap 31 (21.42s).\n- [openf1:/pit] (session=9839, confidence=0.95) LEC (Ferrari) made a pit stop on Lap 39 (20.90s).\n- [openf1:/pit] (session=9839, confidence=0.95) NOR (McLaren) made a pit stop on Lap 40 (21.41s).\n- [openf1:/pit] (session=9839, confidence=0.95) PIA (McLaren) made a pit stop on Lap 41 (21.57s).\n- [openf1:/stints] (session=9839, confidence=0.95) NOR (McLaren) completed 3 stint(s) of lengths [16, 24, 18].\n- [openf1:/stints] (session=9839, confidence=0.95) LEC (Ferrari) completed 3 stint(s) of lengths [16, 23, 19].\n- [openf1:/stints] (session=9839, confidence=0.95) HAM (Ferrari) completed 3 stint(s) of lengths [8, 23, 27].\n- [openf1:/stints] (session=9839, confidence=0.95) PIA (McLaren) completed 2 stint(s) of lengths [41, 17].\n- [openf1:/stints] (session=9839, confidence=0.90) NOR (McLaren) Stint 1 on MEDIUM (Laps 1-16) averaged 89.889s over 15 clean laps (delta +0.179s).\n- [openf1:/stints] (session=9839, confidence=0.90) NOR (McLaren) Stint 2 on HARD (Laps 17-40) averaged 88.552s over 23 clean laps (delta -0.689s).\n- [openf1:/stints] (session=9839, confidence=0.90) NOR (McLaren) Stint 3 on HARD (Laps 41-58) averaged 87.439s over 17 clean laps (delta +0.481s).\n- [openf1:/stints] (session=9839, confidence=0.90) LEC (Ferrari) Stint 1 on MEDIUM (Laps 1-16) averaged 90.001s over 15 clean laps (delta +0.327s).\n- [openf1:/stints] (session=9839, confidence=0.90) LEC (Ferrari) Stint 2 on HARD (Laps 17-39) averaged 88.758s over 22 clean laps (delta -0.243s).\n- [openf1:/stints] (session=9839, confidence=0.90) LEC (Ferrari) Stint 3 on MEDIUM (Laps 40-58) averaged 87.502s over 18 clean laps (delta +0.893s).\n- [openf1:/stints] (session=9839, confidence=0.90) HAM (Ferrari) Stint 1 on SOFT (Laps 1-8) averaged 90.731s over 7 clean laps (delta +0.201s).\n- [openf1:/stints] (session=9839, confidence=0.90) HAM (Ferrari) Stint 2 on HARD (Laps 9-31) averaged 89.879s over 22 clean laps (delta +0.759s).\n- [openf1:/stints] (session=9839, confidence=0.90) HAM (Ferrari) Stint 3 on MEDIUM (Laps 32-58) averaged 88.889s over 26 clean laps (delta +0.478s).\n- [openf1:/stints] (session=9839, confidence=0.90) PIA (McLaren) Stint 1 on HARD (Laps 1-41) averaged 89.495s over 40 clean laps (delta -0.225s).\n- [openf1:/stints] (session=9839, confidence=0.90) PIA (McLaren) Stint 2 on MEDIUM (Laps 42-58) averaged 87.438s over 16 clean laps (delta +0.711s).\n\n## Limitations and Uncertain Conclusions\n\n- None reported.",
+        "executive_summary": "Research question: Analyse the 2024 Abu Dhabi Grand Prix. Compare the race strategies of McLaren and Ferrari, identify the decisive strategic moments, and explain how tyre choices affected the result.\nVerified 24 evidence-backed claim(s) across race context, pit-stop strategy, and tyre stint performance.",
+        "supporting_evidence": [
+          {
+            "claim": "Analyzed race session 9839 (2025 Yas Island).",
+            "analyst": "race_researcher",
+            "confidence": 1.0,
+            "session_key": 9839,
+            "source_name": "openf1",
+            "source_endpoint": "/sessions",
+            "supporting_data": {
+              "year": 2025,
+              "location": "Yas Island",
+              "session_key": 9839
+            },
+            "source_reference": {
+              "session_key": 9839
+            },
+            "verification_note": null,
+            "verification_status": "verified"
+          },
+          {
+            "claim": "Observed 16 notable race-control events across 109 messages.",
+            "analyst": "race_researcher",
+            "confidence": 0.95,
+            "session_key": 9839,
+            "source_name": "openf1",
+            "source_endpoint": "/race_control",
+            "supporting_data": {
+              "total_messages": 109,
+              "key_event_count": 16
+            },
+            "source_reference": {
+              "session_key": 9839
+            },
+            "verification_note": null,
+            "verification_status": "verified"
+          },
+          {
+            "claim": "HAM (Ferrari) made a pit stop on Lap 8 (21.60s).",
+            "analyst": "strategy_analyst",
+            "confidence": 0.95,
+            "session_key": 9839,
+            "source_name": "openf1",
+            "source_endpoint": "/pit",
+            "supporting_data": {
+              "lap_number": 8,
+              "pit_duration": 21.601,
+              "driver_number": 44
+            },
+            "source_reference": {
+              "lap_number": 8,
+              "session_key": 9839,
+              "driver_number": 44
+            },
+            "verification_note": null,
+            "verification_status": "verified"
+          },
+          {
+            "claim": "NOR (McLaren) made a pit stop on Lap 16 (21.32s).",
+            "analyst": "strategy_analyst",
+            "confidence": 0.95,
+            "session_key": 9839,
+            "source_name": "openf1",
+            "source_endpoint": "/pit",
+            "supporting_data": {
+              "lap_number": 16,
+              "pit_duration": 21.323,
+              "driver_number": 4
+            },
+            "source_reference": {
+              "lap_number": 16,
+              "session_key": 9839,
+              "driver_number": 4
+            },
+            "verification_note": null,
+            "verification_status": "verified"
+          },
+          {
+            "claim": "LEC (Ferrari) made a pit stop on Lap 16 (21.69s).",
+            "analyst": "strategy_analyst",
+            "confidence": 0.95,
+            "session_key": 9839,
+            "source_name": "openf1",
+            "source_endpoint": "/pit",
+            "supporting_data": {
+              "lap_number": 16,
+              "pit_duration": 21.692,
+              "driver_number": 16
+            },
+            "source_reference": {
+              "lap_number": 16,
+              "session_key": 9839,
+              "driver_number": 16
+            },
+            "verification_note": null,
+            "verification_status": "verified"
+          },
+          {
+            "claim": "HAM (Ferrari) made a pit stop on Lap 31 (21.42s).",
+            "analyst": "strategy_analyst",
+            "confidence": 0.95,
+            "session_key": 9839,
+            "source_name": "openf1",
+            "source_endpoint": "/pit",
+            "supporting_data": {
+              "lap_number": 31,
+              "pit_duration": 21.417,
+              "driver_number": 44
+            },
+            "source_reference": {
+              "lap_number": 31,
+              "session_key": 9839,
+              "driver_number": 44
+            },
+            "verification_note": null,
+            "verification_status": "verified"
+          },
+          {
+            "claim": "LEC (Ferrari) made a pit stop on Lap 39 (20.90s).",
+            "analyst": "strategy_analyst",
+            "confidence": 0.95,
+            "session_key": 9839,
+            "source_name": "openf1",
+            "source_endpoint": "/pit",
+            "supporting_data": {
+              "lap_number": 39,
+              "pit_duration": 20.902,
+              "driver_number": 16
+            },
+            "source_reference": {
+              "lap_number": 39,
+              "session_key": 9839,
+              "driver_number": 16
+            },
+            "verification_note": null,
+            "verification_status": "verified"
+          },
+          {
+            "claim": "NOR (McLaren) made a pit stop on Lap 40 (21.41s).",
+            "analyst": "strategy_analyst",
+            "confidence": 0.95,
+            "session_key": 9839,
+            "source_name": "openf1",
+            "source_endpoint": "/pit",
+            "supporting_data": {
+              "lap_number": 40,
+              "pit_duration": 21.407,
+              "driver_number": 4
+            },
+            "source_reference": {
+              "lap_number": 40,
+              "session_key": 9839,
+              "driver_number": 4
+            },
+            "verification_note": null,
+            "verification_status": "verified"
+          },
+          {
+            "claim": "PIA (McLaren) made a pit stop on Lap 41 (21.57s).",
+            "analyst": "strategy_analyst",
+            "confidence": 0.95,
+            "session_key": 9839,
+            "source_name": "openf1",
+            "source_endpoint": "/pit",
+            "supporting_data": {
+              "lap_number": 41,
+              "pit_duration": 21.565,
+              "driver_number": 81
+            },
+            "source_reference": {
+              "lap_number": 41,
+              "session_key": 9839,
+              "driver_number": 81
+            },
+            "verification_note": null,
+            "verification_status": "verified"
+          },
+          {
+            "claim": "NOR (McLaren) completed 3 stint(s) of lengths [16, 24, 18].",
+            "analyst": "strategy_analyst",
+            "confidence": 0.95,
+            "session_key": 9839,
+            "source_name": "openf1",
+            "source_endpoint": "/stints",
+            "supporting_data": {
+              "driver_number": 4,
+              "stint_lengths": [
+                16,
+                24,
+                18
+              ]
+            },
+            "source_reference": {
+              "session_key": 9839,
+              "driver_number": 4
+            },
+            "verification_note": null,
+            "verification_status": "verified"
+          },
+          {
+            "claim": "LEC (Ferrari) completed 3 stint(s) of lengths [16, 23, 19].",
+            "analyst": "strategy_analyst",
+            "confidence": 0.95,
+            "session_key": 9839,
+            "source_name": "openf1",
+            "source_endpoint": "/stints",
+            "supporting_data": {
+              "driver_number": 16,
+              "stint_lengths": [
+                16,
+                23,
+                19
+              ]
+            },
+            "source_reference": {
+              "session_key": 9839,
+              "driver_number": 16
+            },
+            "verification_note": null,
+            "verification_status": "verified"
+          },
+          {
+            "claim": "HAM (Ferrari) completed 3 stint(s) of lengths [8, 23, 27].",
+            "analyst": "strategy_analyst",
+            "confidence": 0.95,
+            "session_key": 9839,
+            "source_name": "openf1",
+            "source_endpoint": "/stints",
+            "supporting_data": {
+              "driver_number": 44,
+              "stint_lengths": [
+                8,
+                23,
+                27
+              ]
+            },
+            "source_reference": {
+              "session_key": 9839,
+              "driver_number": 44
+            },
+            "verification_note": null,
+            "verification_status": "verified"
+          },
+          {
+            "claim": "PIA (McLaren) completed 2 stint(s) of lengths [41, 17].",
+            "analyst": "strategy_analyst",
+            "confidence": 0.95,
+            "session_key": 9839,
+            "source_name": "openf1",
+            "source_endpoint": "/stints",
+            "supporting_data": {
+              "driver_number": 81,
+              "stint_lengths": [
+                41,
+                17
+              ]
+            },
+            "source_reference": {
+              "session_key": 9839,
+              "driver_number": 81
+            },
+            "verification_note": null,
+            "verification_status": "verified"
+          },
+          {
+            "claim": "NOR (McLaren) Stint 1 on MEDIUM (Laps 1-16) averaged 89.889s over 15 clean laps (delta +0.179s).",
+            "analyst": "tyre_analyst",
+            "confidence": 0.9,
+            "session_key": 9839,
+            "source_name": "openf1",
+            "source_endpoint": "/stints",
+            "supporting_data": {
+              "lap_end": 16,
+              "compound": "MEDIUM",
+              "lap_start": 1,
+              "driver_number": 4,
+              "clean_lap_count": 15,
+              "avg_clean_lap_seconds": 89.889,
+              "excluded_confounded_laps": [
+                1
+              ],
+              "late_minus_early_seconds": 0.179
+            },
+            "source_reference": {
+              "session_key": 9839,
+              "stint_number": 1,
+              "driver_number": 4
+            },
+            "verification_note": null,
+            "verification_status": "verified"
+          },
+          {
+            "claim": "NOR (McLaren) Stint 2 on HARD (Laps 17-40) averaged 88.552s over 23 clean laps (delta -0.689s).",
+            "analyst": "tyre_analyst",
+            "confidence": 0.9,
+            "session_key": 9839,
+            "source_name": "openf1",
+            "source_endpoint": "/stints",
+            "supporting_data": {
+              "lap_end": 40,
+              "compound": "HARD",
+              "lap_start": 17,
+              "driver_number": 4,
+              "clean_lap_count": 23,
+              "avg_clean_lap_seconds": 88.552,
+              "excluded_confounded_laps": [
+                17
+              ],
+              "late_minus_early_seconds": -0.689
+            },
+            "source_reference": {
+              "session_key": 9839,
+              "stint_number": 2,
+              "driver_number": 4
+            },
+            "verification_note": null,
+            "verification_status": "verified"
+          },
+          {
+            "claim": "NOR (McLaren) Stint 3 on HARD (Laps 41-58) averaged 87.439s over 17 clean laps (delta +0.481s).",
+            "analyst": "tyre_analyst",
+            "confidence": 0.9,
+            "session_key": 9839,
+            "source_name": "openf1",
+            "source_endpoint": "/stints",
+            "supporting_data": {
+              "lap_end": 58,
+              "compound": "HARD",
+              "lap_start": 41,
+              "driver_number": 4,
+              "clean_lap_count": 17,
+              "avg_clean_lap_seconds": 87.439,
+              "excluded_confounded_laps": [
+                41
+              ],
+              "late_minus_early_seconds": 0.481
+            },
+            "source_reference": {
+              "session_key": 9839,
+              "stint_number": 3,
+              "driver_number": 4
+            },
+            "verification_note": null,
+            "verification_status": "verified"
+          },
+          {
+            "claim": "LEC (Ferrari) Stint 1 on MEDIUM (Laps 1-16) averaged 90.001s over 15 clean laps (delta +0.327s).",
+            "analyst": "tyre_analyst",
+            "confidence": 0.9,
+            "session_key": 9839,
+            "source_name": "openf1",
+            "source_endpoint": "/stints",
+            "supporting_data": {
+              "lap_end": 16,
+              "compound": "MEDIUM",
+              "lap_start": 1,
+              "driver_number": 16,
+              "clean_lap_count": 15,
+              "avg_clean_lap_seconds": 90.001,
+              "excluded_confounded_laps": [
+                1
+              ],
+              "late_minus_early_seconds": 0.327
+            },
+            "source_reference": {
+              "session_key": 9839,
+              "stint_number": 1,
+              "driver_number": 16
+            },
+            "verification_note": null,
+            "verification_status": "verified"
+          },
+          {
+            "claim": "LEC (Ferrari) Stint 2 on HARD (Laps 17-39) averaged 88.758s over 22 clean laps (delta -0.243s).",
+            "analyst": "tyre_analyst",
+            "confidence": 0.9,
+            "session_key": 9839,
+            "source_name": "openf1",
+            "source_endpoint": "/stints",
+            "supporting_data": {
+              "lap_end": 39,
+              "compound": "HARD",
+              "lap_start": 17,
+              "driver_number": 16,
+              "clean_lap_count": 22,
+              "avg_clean_lap_seconds": 88.758,
+              "excluded_confounded_laps": [
+                17
+              ],
+              "late_minus_early_seconds": -0.243
+            },
+            "source_reference": {
+              "session_key": 9839,
+              "stint_number": 2,
+              "driver_number": 16
+            },
+            "verification_note": null,
+            "verification_status": "verified"
+          },
+          {
+            "claim": "LEC (Ferrari) Stint 3 on MEDIUM (Laps 40-58) averaged 87.502s over 18 clean laps (delta +0.893s).",
+            "analyst": "tyre_analyst",
+            "confidence": 0.9,
+            "session_key": 9839,
+            "source_name": "openf1",
+            "source_endpoint": "/stints",
+            "supporting_data": {
+              "lap_end": 58,
+              "compound": "MEDIUM",
+              "lap_start": 40,
+              "driver_number": 16,
+              "clean_lap_count": 18,
+              "avg_clean_lap_seconds": 87.502,
+              "excluded_confounded_laps": [
+                40
+              ],
+              "late_minus_early_seconds": 0.893
+            },
+            "source_reference": {
+              "session_key": 9839,
+              "stint_number": 3,
+              "driver_number": 16
+            },
+            "verification_note": null,
+            "verification_status": "verified"
+          },
+          {
+            "claim": "HAM (Ferrari) Stint 1 on SOFT (Laps 1-8) averaged 90.731s over 7 clean laps (delta +0.201s).",
+            "analyst": "tyre_analyst",
+            "confidence": 0.9,
+            "session_key": 9839,
+            "source_name": "openf1",
+            "source_endpoint": "/stints",
+            "supporting_data": {
+              "lap_end": 8,
+              "compound": "SOFT",
+              "lap_start": 1,
+              "driver_number": 44,
+              "clean_lap_count": 7,
+              "avg_clean_lap_seconds": 90.731,
+              "excluded_confounded_laps": [
+                1
+              ],
+              "late_minus_early_seconds": 0.201
+            },
+            "source_reference": {
+              "session_key": 9839,
+              "stint_number": 1,
+              "driver_number": 44
+            },
+            "verification_note": null,
+            "verification_status": "verified"
+          },
+          {
+            "claim": "HAM (Ferrari) Stint 2 on HARD (Laps 9-31) averaged 89.879s over 22 clean laps (delta +0.759s).",
+            "analyst": "tyre_analyst",
+            "confidence": 0.9,
+            "session_key": 9839,
+            "source_name": "openf1",
+            "source_endpoint": "/stints",
+            "supporting_data": {
+              "lap_end": 31,
+              "compound": "HARD",
+              "lap_start": 9,
+              "driver_number": 44,
+              "clean_lap_count": 22,
+              "avg_clean_lap_seconds": 89.879,
+              "excluded_confounded_laps": [
+                9
+              ],
+              "late_minus_early_seconds": 0.759
+            },
+            "source_reference": {
+              "session_key": 9839,
+              "stint_number": 2,
+              "driver_number": 44
+            },
+            "verification_note": null,
+            "verification_status": "verified"
+          },
+          {
+            "claim": "HAM (Ferrari) Stint 3 on MEDIUM (Laps 32-58) averaged 88.889s over 26 clean laps (delta +0.478s).",
+            "analyst": "tyre_analyst",
+            "confidence": 0.9,
+            "session_key": 9839,
+            "source_name": "openf1",
+            "source_endpoint": "/stints",
+            "supporting_data": {
+              "lap_end": 58,
+              "compound": "MEDIUM",
+              "lap_start": 32,
+              "driver_number": 44,
+              "clean_lap_count": 26,
+              "avg_clean_lap_seconds": 88.889,
+              "excluded_confounded_laps": [
+                32
+              ],
+              "late_minus_early_seconds": 0.478
+            },
+            "source_reference": {
+              "session_key": 9839,
+              "stint_number": 3,
+              "driver_number": 44
+            },
+            "verification_note": null,
+            "verification_status": "verified"
+          },
+          {
+            "claim": "PIA (McLaren) Stint 1 on HARD (Laps 1-41) averaged 89.495s over 40 clean laps (delta -0.225s).",
+            "analyst": "tyre_analyst",
+            "confidence": 0.9,
+            "session_key": 9839,
+            "source_name": "openf1",
+            "source_endpoint": "/stints",
+            "supporting_data": {
+              "lap_end": 41,
+              "compound": "HARD",
+              "lap_start": 1,
+              "driver_number": 81,
+              "clean_lap_count": 40,
+              "avg_clean_lap_seconds": 89.495,
+              "excluded_confounded_laps": [
+                1
+              ],
+              "late_minus_early_seconds": -0.225
+            },
+            "source_reference": {
+              "session_key": 9839,
+              "stint_number": 1,
+              "driver_number": 81
+            },
+            "verification_note": null,
+            "verification_status": "verified"
+          },
+          {
+            "claim": "PIA (McLaren) Stint 2 on MEDIUM (Laps 42-58) averaged 87.438s over 16 clean laps (delta +0.711s).",
+            "analyst": "tyre_analyst",
+            "confidence": 0.9,
+            "session_key": 9839,
+            "source_name": "openf1",
+            "source_endpoint": "/stints",
+            "supporting_data": {
+              "lap_end": 58,
+              "compound": "MEDIUM",
+              "lap_start": 42,
+              "driver_number": 81,
+              "clean_lap_count": 16,
+              "avg_clean_lap_seconds": 87.438,
+              "excluded_confounded_laps": [
+                42
+              ],
+              "late_minus_early_seconds": 0.711
+            },
+            "source_reference": {
+              "session_key": 9839,
+              "stint_number": 2,
+              "driver_number": 81
+            },
+            "verification_note": null,
+            "verification_status": "verified"
+          }
+        ],
+        "tyre_and_stint_analysis": "NOR (McLaren) Stint 1 (MEDIUM, Laps 1-16): clean avg 89.889s over 15 laps; late-vs-early clean pace delta was +0.179s (no clear degradation signal).\nNOR (McLaren) Stint 2 (HARD, Laps 17-40): clean avg 88.552s over 23 laps; late-vs-early clean pace delta was -0.689s (no clear degradation signal).\nNOR (McLaren) Stint 3 (HARD, Laps 41-58): clean avg 87.439s over 17 laps; pace slowed by +0.481s from early to late clean stint laps (consistent with degradation, though traffic/fuel/driver pace may contribute).\nLEC (Ferrari) Stint 1 (MEDIUM, Laps 1-16): clean avg 90.001s over 15 laps; late-vs-early clean pace delta was +0.327s (no clear degradation signal).\nLEC (Ferrari) Stint 2 (HARD, Laps 17-39): clean avg 88.758s over 22 laps; late-vs-early clean pace delta was -0.243s (no clear degradation signal).\nLEC (Ferrari) Stint 3 (MEDIUM, Laps 40-58): clean avg 87.502s over 18 laps; pace slowed by +0.893s from early to late clean stint laps (consistent with degradation, though traffic/fuel/driver pace may contribute).\nHAM (Ferrari) Stint 1 (SOFT, Laps 1-8): clean avg 90.731s over 7 laps; late-vs-early clean pace delta was +0.201s (no clear degradation signal).\nHAM (Ferrari) Stint 2 (HARD, Laps 9-31): clean avg 89.879s over 22 laps; pace slowed by +0.759s from early to late clean stint laps (consistent with degradation, though traffic/fuel/driver pace may contribute).\nHAM (Ferrari) Stint 3 (MEDIUM, Laps 32-58): clean avg 88.889s over 26 laps; pace slowed by +0.478s from early to late clean stint laps (consistent with degradation, though traffic/fuel/driver pace may contribute).\nPIA (McLaren) Stint 1 (HARD, Laps 1-41): clean avg 89.495s over 40 laps; late-vs-early clean pace delta was -0.225s (no clear degradation signal).\nPIA (McLaren) Stint 2 (MEDIUM, Laps 42-58): clean avg 87.438s over 16 laps; pace slowed by +0.711s from early to late clean stint laps (consistent with degradation, though traffic/fuel/driver pace may contribute).",
+        "team_strategy_comparison": "HAM (Ferrari) pitted on Lap 8 (21.60s).\nNOR (McLaren) pitted on Lap 16 (21.32s).\nLEC (Ferrari) pitted on Lap 16 (21.69s).\nHAM (Ferrari) pitted on Lap 31 (21.42s).\nLEC (Ferrari) pitted on Lap 39 (20.90s).\nNOR (McLaren) pitted on Lap 40 (21.41s).\nPIA (McLaren) pitted on Lap 41 (21.57s).\nNOR (McLaren) ran 3 stint(s) with lengths [16, 24, 18].\nLEC (Ferrari) ran 3 stint(s) with lengths [16, 23, 19].\nHAM (Ferrari) ran 3 stint(s) with lengths [8, 23, 27].\nPIA (McLaren) ran 2 stint(s) with lengths [41, 17].",
+        "decisive_strategic_moments": [
+          "Lap 1: [Flag] GREEN LIGHT - PIT EXIT OPEN",
+          "Lap 1: [Flag] DOUBLE YELLOW IN TRACK SECTOR 14",
+          "Lap 1: [Other] DRS DISABLED IN ZONE 1",
+          "Lap 1: [Other] DRS ENABLED IN ZONE 1",
+          "Lap 1: [Drs] DRS DISABLED",
+          "Lap 1: [Flag] GREEN LIGHT - PIT EXIT OPEN",
+          "Lap 2: [Drs] DRS ENABLED",
+          "Lap 14: [Other] FIA STEWARDS: 5 SECOND TIME PENALTY FOR CAR 30 (LAW) - DRIVING ERRATICALLY",
+          "Lap 27: [Other] FIA STEWARDS: PENALTY SERVED - 5 SECOND TIME PENALTY FOR CAR 30 (LAW) - DRIVING ERRATICALLY",
+          "Lap 29: [Other] FIA STEWARDS: 5 SECOND TIME PENALTY FOR CAR 22 (TSU) - MORE THAN ONE CHANGE OF DIRECTION"
+        ],
+        "limitations_and_uncertainties": []
+      },
+      "markdown_content": "# 2025 Yas Island Strategy & Performance Report\n\n## Executive Summary\n\nResearch question: Analyse the 2024 Abu Dhabi Grand Prix. Compare the race strategies of McLaren and Ferrari, identify the decisive strategic moments, and explain how tyre choices affected the result.\nVerified 24 evidence-backed claim(s) across race context, pit-stop strategy, and tyre stint performance.\n\n## Race Context\n\nSession 9839 resolved for 2025 Yas Island (Race).\nExtracted 16 key race-control events out of 109 messages.\nNOR (McLaren) completed 58 recorded laps (best: Lap 48 at 86.818s).\nLEC (Ferrari) completed 58 recorded laps (best: Lap 45 at 86.725s).\nHAM (Ferrari) completed 58 recorded laps (best: Lap 36 at 88.094s).\nPIA (McLaren) completed 58 recorded laps (best: Lap 44 at 86.765s).\n\n## Team Strategy Comparison\n\nHAM (Ferrari) pitted on Lap 8 (21.60s).\nNOR (McLaren) pitted on Lap 16 (21.32s).\nLEC (Ferrari) pitted on Lap 16 (21.69s).\nHAM (Ferrari) pitted on Lap 31 (21.42s).\nLEC (Ferrari) pitted on Lap 39 (20.90s).\nNOR (McLaren) pitted on Lap 40 (21.41s).\nPIA (McLaren) pitted on Lap 41 (21.57s).\nNOR (McLaren) ran 3 stint(s) with lengths [16, 24, 18].\nLEC (Ferrari) ran 3 stint(s) with lengths [16, 23, 19].\nHAM (Ferrari) ran 3 stint(s) with lengths [8, 23, 27].\nPIA (McLaren) ran 2 stint(s) with lengths [41, 17].\n\n## Tyre and Stint Analysis\n\nNOR (McLaren) Stint 1 (MEDIUM, Laps 1-16): clean avg 89.889s over 15 laps; late-vs-early clean pace delta was +0.179s (no clear degradation signal).\nNOR (McLaren) Stint 2 (HARD, Laps 17-40): clean avg 88.552s over 23 laps; late-vs-early clean pace delta was -0.689s (no clear degradation signal).\nNOR (McLaren) Stint 3 (HARD, Laps 41-58): clean avg 87.439s over 17 laps; pace slowed by +0.481s from early to late clean stint laps (consistent with degradation, though traffic/fuel/driver pace may contribute).\nLEC (Ferrari) Stint 1 (MEDIUM, Laps 1-16): clean avg 90.001s over 15 laps; late-vs-early clean pace delta was +0.327s (no clear degradation signal).\nLEC (Ferrari) Stint 2 (HARD, Laps 17-39): clean avg 88.758s over 22 laps; late-vs-early clean pace delta was -0.243s (no clear degradation signal).\nLEC (Ferrari) Stint 3 (MEDIUM, Laps 40-58): clean avg 87.502s over 18 laps; pace slowed by +0.893s from early to late clean stint laps (consistent with degradation, though traffic/fuel/driver pace may contribute).\nHAM (Ferrari) Stint 1 (SOFT, Laps 1-8): clean avg 90.731s over 7 laps; late-vs-early clean pace delta was +0.201s (no clear degradation signal).\nHAM (Ferrari) Stint 2 (HARD, Laps 9-31): clean avg 89.879s over 22 laps; pace slowed by +0.759s from early to late clean stint laps (consistent with degradation, though traffic/fuel/driver pace may contribute).\nHAM (Ferrari) Stint 3 (MEDIUM, Laps 32-58): clean avg 88.889s over 26 laps; pace slowed by +0.478s from early to late clean stint laps (consistent with degradation, though traffic/fuel/driver pace may contribute).\nPIA (McLaren) Stint 1 (HARD, Laps 1-41): clean avg 89.495s over 40 laps; late-vs-early clean pace delta was -0.225s (no clear degradation signal).\nPIA (McLaren) Stint 2 (MEDIUM, Laps 42-58): clean avg 87.438s over 16 laps; pace slowed by +0.711s from early to late clean stint laps (consistent with degradation, though traffic/fuel/driver pace may contribute).\n\n## Decisive Strategic Moments\n\n- Lap 1: [Flag] GREEN LIGHT - PIT EXIT OPEN\n- Lap 1: [Flag] DOUBLE YELLOW IN TRACK SECTOR 14\n- Lap 1: [Other] DRS DISABLED IN ZONE 1\n- Lap 1: [Other] DRS ENABLED IN ZONE 1\n- Lap 1: [Drs] DRS DISABLED\n- Lap 1: [Flag] GREEN LIGHT - PIT EXIT OPEN\n- Lap 2: [Drs] DRS ENABLED\n- Lap 14: [Other] FIA STEWARDS: 5 SECOND TIME PENALTY FOR CAR 30 (LAW) - DRIVING ERRATICALLY\n- Lap 27: [Other] FIA STEWARDS: PENALTY SERVED - 5 SECOND TIME PENALTY FOR CAR 30 (LAW) - DRIVING ERRATICALLY\n- Lap 29: [Other] FIA STEWARDS: 5 SECOND TIME PENALTY FOR CAR 22 (TSU) - MORE THAN ONE CHANGE OF DIRECTION\n\n## Supporting Evidence and Source References\n\n- [openf1:/sessions] (session=9839, confidence=1.00) Analyzed race session 9839 (2025 Yas Island).\n- [openf1:/race_control] (session=9839, confidence=0.95) Observed 16 notable race-control events across 109 messages.\n- [openf1:/pit] (session=9839, confidence=0.95) HAM (Ferrari) made a pit stop on Lap 8 (21.60s).\n- [openf1:/pit] (session=9839, confidence=0.95) NOR (McLaren) made a pit stop on Lap 16 (21.32s).\n- [openf1:/pit] (session=9839, confidence=0.95) LEC (Ferrari) made a pit stop on Lap 16 (21.69s).\n- [openf1:/pit] (session=9839, confidence=0.95) HAM (Ferrari) made a pit stop on Lap 31 (21.42s).\n- [openf1:/pit] (session=9839, confidence=0.95) LEC (Ferrari) made a pit stop on Lap 39 (20.90s).\n- [openf1:/pit] (session=9839, confidence=0.95) NOR (McLaren) made a pit stop on Lap 40 (21.41s).\n- [openf1:/pit] (session=9839, confidence=0.95) PIA (McLaren) made a pit stop on Lap 41 (21.57s).\n- [openf1:/stints] (session=9839, confidence=0.95) NOR (McLaren) completed 3 stint(s) of lengths [16, 24, 18].\n- [openf1:/stints] (session=9839, confidence=0.95) LEC (Ferrari) completed 3 stint(s) of lengths [16, 23, 19].\n- [openf1:/stints] (session=9839, confidence=0.95) HAM (Ferrari) completed 3 stint(s) of lengths [8, 23, 27].\n- [openf1:/stints] (session=9839, confidence=0.95) PIA (McLaren) completed 2 stint(s) of lengths [41, 17].\n- [openf1:/stints] (session=9839, confidence=0.90) NOR (McLaren) Stint 1 on MEDIUM (Laps 1-16) averaged 89.889s over 15 clean laps (delta +0.179s).\n- [openf1:/stints] (session=9839, confidence=0.90) NOR (McLaren) Stint 2 on HARD (Laps 17-40) averaged 88.552s over 23 clean laps (delta -0.689s).\n- [openf1:/stints] (session=9839, confidence=0.90) NOR (McLaren) Stint 3 on HARD (Laps 41-58) averaged 87.439s over 17 clean laps (delta +0.481s).\n- [openf1:/stints] (session=9839, confidence=0.90) LEC (Ferrari) Stint 1 on MEDIUM (Laps 1-16) averaged 90.001s over 15 clean laps (delta +0.327s).\n- [openf1:/stints] (session=9839, confidence=0.90) LEC (Ferrari) Stint 2 on HARD (Laps 17-39) averaged 88.758s over 22 clean laps (delta -0.243s).\n- [openf1:/stints] (session=9839, confidence=0.90) LEC (Ferrari) Stint 3 on MEDIUM (Laps 40-58) averaged 87.502s over 18 clean laps (delta +0.893s).\n- [openf1:/stints] (session=9839, confidence=0.90) HAM (Ferrari) Stint 1 on SOFT (Laps 1-8) averaged 90.731s over 7 clean laps (delta +0.201s).\n- [openf1:/stints] (session=9839, confidence=0.90) HAM (Ferrari) Stint 2 on HARD (Laps 9-31) averaged 89.879s over 22 clean laps (delta +0.759s).\n- [openf1:/stints] (session=9839, confidence=0.90) HAM (Ferrari) Stint 3 on MEDIUM (Laps 32-58) averaged 88.889s over 26 clean laps (delta +0.478s).\n- [openf1:/stints] (session=9839, confidence=0.90) PIA (McLaren) Stint 1 on HARD (Laps 1-41) averaged 89.495s over 40 clean laps (delta -0.225s).\n- [openf1:/stints] (session=9839, confidence=0.90) PIA (McLaren) Stint 2 on MEDIUM (Laps 42-58) averaged 87.438s over 16 clean laps (delta +0.711s).\n\n## Limitations and Uncertain Conclusions\n\n- None reported.",
+      "model_name": null,
+      "token_usage": null,
+      "created_at": "2026-12-04T05:40:38.828017Z"
+    }
+  },
+  "job_report_markdown_200": {
+    "status": 200,
+    "text": "# 2025 Yas Island Strategy & Performance Report\n\n## Executive Summary\n\nResearch question: Analyse the 2024 Abu Dhabi Grand Prix. Compare the race strategies of McLaren and Ferrari, identify the decisive strategic moments, and explain how tyre choices affected the result.\nVerified 24 evidence-backed claim(s) across race context, pit-stop strategy, and tyre stint performance.\n\n## Race Context\n\nSession 9839 resolved for 2025 Yas Island (Race).\nExtracted 16 key race-control events out of 109 messages.\nNOR (McLaren) completed 58 recorded laps (best: Lap 48 at 86.818s).\nLEC (Ferrari) completed 58 recorded laps (best: Lap 45 at 86.725s).\nHAM (Ferrari) completed 58 recorded laps (best: Lap 36 at 88.094s).\nPIA (McLaren) completed 58 recorded laps (best: Lap 44 at 86.765s).\n\n## Team Strategy Comparison\n\nHAM (Ferrari) pitted on Lap 8 (21.60s).\nNOR (McLaren) pitted on Lap 16 (21.32s).\nLEC (Ferrari) pitted on Lap 16 (21.69s).\nHAM (Ferrari) pitted on Lap 31 (21.42s).\nLEC (Ferrari) pitted on Lap 39 (20.90s).\nNOR (McLaren) pitted on Lap 40 (21.41s).\nPIA (McLaren) pitted on Lap 41 (21.57s).\nNOR (McLaren) ran 3 stint(s) with lengths [16, 24, 18].\nLEC (Ferrari) ran 3 stint(s) with lengths [16, 23, 19].\nHAM (Ferrari) ran 3 stint(s) with lengths [8, 23, 27].\nPIA (McLaren) ran 2 stint(s) with lengths [41, 17].\n\n## Tyre and Stint Analysis\n\nNOR (McLaren) Stint 1 (MEDIUM, Laps 1-16): clean avg 89.889s over 15 laps; late-vs-early clean pace delta was +0.179s (no clear degradation signal).\nNOR (McLaren"
+  },
+  "thread_history_200": {
+    "status": 200,
+    "body": {
+      "thread_id": "thread-2f67f454-14c9-4df6-b197-7dac5d91140e",
+      "conversation_id": "13a21d95-236b-40da-9555-943317290e0e",
+      "summary": "- Q: Analyse the 2024 Abu Dhabi Grand Prix. Compare the race strategies of McLaren and Ferrari, identify the decisive strategic moments, and expl | Report: 2025 Yas Island Strategy & Performance Report (Research question: Analyse the 2024 Abu Dhabi Grand Prix. Compare the race strategies of McLaren and Ferrari, identify the decisive strategic moments, and expla)",
+      "total": 1,
+      "limit": 5,
+      "offset": 0,
+      "jobs": [
+        {
+          "job_id": "bf1763a8-0a57-4e9e-b4f4-2f5596e5a815",
+          "conversation_id": "13a21d95-236b-40da-9555-943317290e0e",
+          "thread_id": "thread-2f67f454-14c9-4df6-b197-7dac5d91140e",
+          "query": "Analyse the 2024 Abu Dhabi Grand Prix. Compare the race strategies of McLaren and Ferrari, identify the decisive strategic moments, and explain how tyre choices affected the result.",
+          "season": 2025,
+          "grand_prix": "Abu Dhabi grand prix 2025",
+          "status": "completed",
+          "progress": 100,
+          "error_message": null,
+          "retry_count": 2,
+          "started_at": "2026-12-04T05:39:15.555000Z",
+          "completed_at": "2026-12-04T05:40:38.857006Z",
+          "created_at": "2026-12-04T05:38:55.249107Z",
+          "updated_at": "2026-12-04T05:40:38.828017Z"
+        }
+      ]
+    }
+  },
+  "job_status_404": {
+    "status": 404,
+    "body": {
+      "detail": "Research job 'f7be8203-9524-4736-93f9-014c4843a7cf' not found"
+    }
+  },
+  "job_report_404": {
+    "status": 404,
+    "body": {
+      "detail": "Research job 'f7be8203-9524-4736-93f9-014c4843a7cf' not found"
+    }
+  },
+  "thread_history_404": {
+    "status": 404,
+    "body": {
+      "detail": "No research history found for thread 'nonexistent-thread-xyz'"
+    }
+  },
+  "create_research_422": {
+    "status": 422,
+    "body": {
+      "detail": [
+        {
+          "type": "string_too_short",
+          "loc": [
+            "body",
+            "query"
+          ],
+          "msg": "String should have at least 3 characters",
+          "input": "x",
+          "ctx": {
+            "min_length": 3
+          }
+        }
+      ]
+    }
+  },
+  "create_research_queued_202": {
+    "status": 202,
+    "body": {
+      "job_id": "bb6b4138-9b68-47ef-a6ac-8f7630151a55",
+      "thread_id": "fixture-thread-queued-1",
+      "status": "queued",
+      "task_id": "fad107ad-dc0e-46e9-9ccb-091b9a7e8a47",
+      "interrupt": null
+    }
+  },
+  "job_status_queued_200": {
+    "status": 200,
+    "body": {
+      "job_id": "bb6b4138-9b68-47ef-a6ac-8f7630151a55",
+      "conversation_id": "7d408049-bf00-4f34-b76a-4448ae3ce46c",
+      "thread_id": "fixture-thread-queued-1",
+      "query": "Compare McLaren and Ferrari pit strategies at Abu Dhabi",
+      "season": 2024,
+      "grand_prix": "Abu Dhabi",
+      "status": "queued",
+      "progress": 0,
+      "error_message": null,
+      "retry_count": 0,
+      "started_at": null,
+      "completed_at": null,
+      "created_at": "2026-12-04T06:22:18.567249Z",
+      "updated_at": "2026-12-04T06:22:18.567249Z"
+    }
+  },
+  "job_report_409": {
+    "status": 409,
+    "body": {
+      "detail": "Report not ready; job status is 'queued'"
+    }
+  },
+  "job_resume_409": {
+    "status": 409,
+    "body": {
+      "detail": "Job with status 'queued' cannot be resumed"
+    }
+  },
+  "create_research_waiting_approval_202": {
+    "status": 202,
+    "body": {
+      "job_id": "92cfc5ff-216e-482d-af6d-cc7cd39ceb78",
+      "thread_id": "fixture-thread-approval-f3518b86",
+      "status": "waiting_for_approval",
+      "task_id": null,
+      "interrupt": {
+        "type": "research_approval_required",
+        "thread_id": "fixture-thread-approval-f3518b86",
+        "query": "Compare McLaren and Ferrari pit strategies at Abu Dhabi",
+        "task_count": 3,
+        "planned_tools": [
+          "find_race_session",
+          "get_driver_laps",
+          "get_pit_stops",
+          "get_session_drivers",
+          "get_stints"
+        ],
+        "message": "Approve broad external OpenF1 research pass before execution?"
+      }
+    }
+  },
+  "job_status_waiting_approval_200": {
+    "status": 200,
+    "body": {
+      "job_id": "92cfc5ff-216e-482d-af6d-cc7cd39ceb78",
+      "conversation_id": "2783b1f1-1b4c-4c1b-a838-186e1f7a9c8a",
+      "thread_id": "fixture-thread-approval-f3518b86",
+      "query": "Compare McLaren and Ferrari pit strategies at Abu Dhabi",
+      "season": 2024,
+      "grand_prix": "Abu Dhabi",
+      "status": "waiting_for_approval",
+      "progress": 25,
+      "error_message": null,
+      "retry_count": 0,
+      "started_at": "2026-12-04T06:22:19.306855Z",
+      "completed_at": null,
+      "created_at": "2026-12-04T06:22:19.296331Z",
+      "updated_at": "2026-12-04T06:22:21.196492Z"
+    }
+  },
+  "job_resume_rejected_202": {
+    "status": 202,
+    "body": {
+      "job_id": "92cfc5ff-216e-482d-af6d-cc7cd39ceb78",
+      "thread_id": "fixture-thread-approval-f3518b86",
+      "status": "cancelled",
+      "retry_count": 1,
+      "task_id": null
+    }
+  },
+  "job_status_cancelled_200": {
+    "status": 200,
+    "body": {
+      "job_id": "92cfc5ff-216e-482d-af6d-cc7cd39ceb78",
+      "conversation_id": "2783b1f1-1b4c-4c1b-a838-186e1f7a9c8a",
+      "thread_id": "fixture-thread-approval-f3518b86",
+      "query": "Compare McLaren and Ferrari pit strategies at Abu Dhabi",
+      "season": 2024,
+      "grand_prix": "Abu Dhabi",
+      "status": "cancelled",
+      "progress": 25,
+      "error_message": "Research rejected at approval gate",
+      "retry_count": 1,
+      "started_at": "2026-12-04T06:22:19.306855Z",
+      "completed_at": "2026-12-04T06:22:21.390458Z",
+      "created_at": "2026-12-04T06:22:19.296331Z",
+      "updated_at": "2026-12-04T06:22:21.393339Z"
+    }
+  }
+}

@@ -120,7 +120,8 @@ class TestResearchServiceAndCelery(unittest.IsolatedAsyncioTestCase):
         running_job = _fake_job(status="running")
         repo = MagicMock()
         repo.get_job_by_id = AsyncMock(side_effect=[None, running_job, running_job])
-        repo.list_jobs_by_thread_id = AsyncMock(return_value=[])
+        repo.get_conversation_for_thread = AsyncMock(return_value=None)
+        repo.list_jobs_by_thread_id = AsyncMock(return_value=([], 0))
 
         service = ResearchService(MagicMock(), repository=repo)
 
