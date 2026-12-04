@@ -40,7 +40,9 @@ def build_fallback_plan(
                 required_data=["laps", "pit_stops"],
             )
         )
-    if any(word in lowered for word in ("tyre", "tire", "compound", "stint", "degradation")):
+    if any(
+        word in lowered for word in ("tyre", "tire", "compound", "stint", "degradation")
+    ):
         tasks.append(
             RawPlannedTask(
                 task_type="tyre_analysis",
@@ -56,7 +58,9 @@ def build_fallback_plan(
                 required_data=["weather", "laps"],
             )
         )
-    if any(word in lowered for word in ("safety car", "vsc", "flag", "penalty", "steward")):
+    if any(
+        word in lowered for word in ("safety car", "vsc", "flag", "penalty", "steward")
+    ):
         tasks.append(
             RawPlannedTask(
                 task_type="race_control_analysis",

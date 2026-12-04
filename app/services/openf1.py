@@ -1,10 +1,11 @@
 import asyncio
 from typing import Any, TypeVar
-from app.core.config import get_settings
+from app.core.config import Settings, get_settings
 import httpx
 from pydantic import BaseModel
 
 from app.core.logging import get_logger
+from app.core.resilience import AsyncRateLimiter, RetryPolicy
 from app.services.openf1_schemas import (
     DriverInfo,
     LapData,
@@ -50,19 +51,45 @@ class OpenF1Service:
     def __init__(
         self,
         *,
-        base_url: str = settings.OPENF1_BASE_URL,
-        timeout: float = 15.0,
-        max_retries: int = 2,
-        retry_backoff: float = 0.5,
+        settings: Settings | None = None,
+        base_url: str | None = None,
+        timeout: float | None = None,
+        max_retries: int | None = None,
+        retry_backoff: float | None = None,
+        retry_max_seconds: float | None = None,
+        min_request_interval: float | None = None,
         client: httpx.AsyncClient | None = None,
     ) -> None:
-        self._base_url = base_url.rstrip("/")
-        self._max_retries = max_retries
-        self._retry_backoff = retry_backoff
+        cfg = settings or get_settings()
+        self._base_url = (base_url or cfg.OPENF1_BASE_URL).rstrip("/")
+        self._timeout = timeout if timeout is not None else cfg.openf1_timeout_seconds
+        self._max_retries = (
+            max_retries if max_retries is not None else cfg.openf1_max_retries
+        )
+        self._retry_backoff = (
+            retry_backoff
+            if retry_backoff is not None
+            else cfg.openf1_retry_backoff_seconds
+        )
+        self._retry_policy = RetryPolicy(
+            max_retries=self._max_retries,
+            base_seconds=self._retry_backoff,
+            max_seconds=(
+                retry_max_seconds
+                if retry_max_seconds is not None
+                else cfg.openf1_retry_max_seconds
+            ),
+        )
+        interval = (
+            min_request_interval
+            if min_request_interval is not None
+            else cfg.openf1_min_request_interval_seconds
+        )
+        self._rate_limiter = AsyncRateLimiter(min_interval_seconds=interval)
         self._owns_client = client is None
         self._client = client or httpx.AsyncClient(
             base_url=self._base_url,
-            timeout=timeout,
+            timeout=self._timeout,
             headers={"Accept": "application/json"},
         )
 
@@ -81,26 +108,35 @@ class OpenF1Service:
     ) -> list[dict[str, Any]]:
         url = f"{self._base_url}/{endpoint.lstrip('/')}"
         for attempt in range(self._max_retries + 1):
+            await self._rate_limiter.acquire()
             try:
-                response = await self._client.get(url, params=params)
-            except httpx.TimeoutException as exc:
+                response = await asyncio.wait_for(
+                    self._client.get(url, params=params),
+                    timeout=self._timeout,
+                )
+            except (TimeoutError, asyncio.TimeoutError, httpx.TimeoutException) as exc:
                 logger.warning(
                     "OpenF1 request timed out",
                     extra={"path": endpoint},
                 )
+                if attempt < self._max_retries:
+                    delay = self._retry_policy.delay_for_attempt(attempt)
+                    await asyncio.sleep(delay)
+                    continue
                 raise OpenF1TimeoutError(
                     f"Request to OpenF1 '{endpoint}' timed out"
                 ) from exc
             except httpx.HTTPError as exc:
+                if attempt < self._max_retries:
+                    delay = self._retry_policy.delay_for_attempt(attempt)
+                    await asyncio.sleep(delay)
+                    continue
                 raise OpenF1Error(f"OpenF1 transport error: {exc}") from exc
 
             if response.status_code == 429:
                 if attempt < self._max_retries:
-                    retry_after = response.headers.get("Retry-After")
-                    delay = (
-                        float(retry_after)
-                        if retry_after and retry_after.replace(".", "", 1).isdigit()
-                        else self._retry_backoff * (2**attempt)
+                    delay = self._retry_policy.delay_for_attempt(
+                        attempt, retry_after_header=response.headers.get("Retry-After")
                     )
                     logger.warning(
                         "OpenF1 rate limited (429), retrying",
@@ -111,6 +147,19 @@ class OpenF1Service:
                 raise OpenF1RateLimitError(
                     f"OpenF1 rate limit exceeded (429) on '{endpoint}'"
                 )
+
+            if response.status_code in {502, 503, 504}:
+                if attempt < self._max_retries:
+                    delay = self._retry_policy.delay_for_attempt(
+                        attempt, retry_after_header=response.headers.get("Retry-After")
+                    )
+                    logger.warning(
+                        "OpenF1 transient HTTP error, retrying",
+                        extra={"path": endpoint},
+                    )
+                    await asyncio.sleep(delay)
+                    continue
+                raise OpenF1HTTPError(response.status_code, response.text[:300])
 
             if response.status_code >= 400:
                 raise OpenF1HTTPError(response.status_code, response.text[:300])

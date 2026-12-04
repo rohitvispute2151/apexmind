@@ -41,6 +41,7 @@ class TestLLMServiceGeminiAndGroqFallback(unittest.IsolatedAsyncioTestCase):
             fallback_provider="groq",
             fallback_model="llama-3.3-70b-versatile",
             fallback_api_key="groq-key",
+            max_retries=0,
             client=httpx.AsyncClient(transport=httpx.MockTransport(handler)),
         )
         try:
@@ -91,6 +92,7 @@ class TestLLMServiceGeminiAndGroqFallback(unittest.IsolatedAsyncioTestCase):
             fallback_provider="groq",
             fallback_model="llama-3.3-70b-versatile",
             fallback_api_key="groq-key",
+            max_retries=0,
             client=httpx.AsyncClient(transport=httpx.MockTransport(handler)),
         )
         try:

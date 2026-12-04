@@ -13,6 +13,7 @@ from sqlalchemy.pool import NullPool
 from app.core.config import get_settings
 from app.core.logging import get_logger
 from app.services.research_runner import ResearchRunner
+from app.services.research_service import ResearchService
 from app.worker.celery_app import celery_app
 
 logger = get_logger(__name__)
@@ -83,6 +84,25 @@ def resume_research_job_task(
     """Celery worker task to resume an interrupted research job on its thread_id."""
     logger.info("Worker resuming research job", extra={"job_id": job_id})
     return _run_async(_resume_job_async(job_id, approved, comment))
+
+
+async def _recover_stale_jobs_async(
+    stale_after_seconds: int | None = None,
+) -> dict[str, Any]:
+    async with _worker_session() as session:
+        service = ResearchService(session)
+        return await service.recover_stale_jobs(
+            stale_after_seconds=stale_after_seconds
+        )
+
+
+@celery_app.task(name="apexmind.recover_stale_research_jobs")
+def recover_stale_research_jobs_task(
+    stale_after_seconds: int | None = None,
+) -> dict[str, Any]:
+    """Celery task to recover running research jobs orphaned by worker crashes."""
+    logger.info("Running stale research job recovery")
+    return _run_async(_recover_stale_jobs_async(stale_after_seconds))
 
 
 def enqueue_execute_research_job(

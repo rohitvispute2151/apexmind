@@ -96,6 +96,13 @@ class SeasonRacesResponse(BaseModel):
     races: list[GrandPrixOption]
 
 
+class StaleJobRecoveryResponse(BaseModel):
+    recovered_count: int
+    failed_count: int
+    requeued_job_ids: list[str]
+    failed_job_ids: list[str]
+
+
 class HealthResponse(BaseModel):
     status: str
     database: str

@@ -9,7 +9,15 @@ from typing import Annotated, Any
 from mcp.server.fastmcp import FastMCP
 from pydantic import Field
 
+from app.core.resilience import bound_tool_results
+from app.mcp.schemas import (
+    DEFAULT_TOOL_RESULT_LIMIT,
+    MAX_TOOL_RESPONSE_BYTES,
+    MAX_TOOL_RESULT_LIMIT,
+)
 from app.services.openf1 import OpenF1Service
+
+logger = logging.getLogger(__name__)
 
 # MCP stdio servers must never write logs to stdout (stdout carries JSON-RPC).
 logging.basicConfig(
@@ -48,10 +56,22 @@ def create_mcp_server(
     )
     async def get_session_drivers(
         session_key: Annotated[int, Field(gt=0, description="OpenF1 session key")],
+        limit: Annotated[
+            int, Field(default=DEFAULT_TOOL_RESULT_LIMIT, ge=1, le=MAX_TOOL_RESULT_LIMIT)
+        ] = DEFAULT_TOOL_RESULT_LIMIT,
+        offset: Annotated[int, Field(default=0, ge=0)] = 0,
     ) -> list[dict[str, Any]]:
         async with service_factory() as service:
             drivers = await service.get_session_drivers(session_key)
-            return [d.model_dump(mode="json") for d in drivers]
+            rows, truncated = bound_tool_results(
+                [d.model_dump(mode="json") for d in drivers],
+                limit=limit,
+                offset=offset,
+                max_bytes=MAX_TOOL_RESPONSE_BYTES,
+            )
+            if truncated:
+                logger.warning("Truncated get_session_drivers response", extra={"path": str(session_key)})
+            return rows
 
     @mcp.tool(
         name="get_driver_laps",
@@ -60,10 +80,22 @@ def create_mcp_server(
     async def get_driver_laps(
         session_key: Annotated[int, Field(gt=0, description="OpenF1 session key")],
         driver_number: Annotated[int, Field(gt=0, le=99, description="Driver car number")],
+        limit: Annotated[
+            int, Field(default=DEFAULT_TOOL_RESULT_LIMIT, ge=1, le=MAX_TOOL_RESULT_LIMIT)
+        ] = DEFAULT_TOOL_RESULT_LIMIT,
+        offset: Annotated[int, Field(default=0, ge=0)] = 0,
     ) -> list[dict[str, Any]]:
         async with service_factory() as service:
             laps = await service.get_driver_laps(session_key, driver_number)
-            return [lap.model_dump(mode="json") for lap in laps]
+            rows, truncated = bound_tool_results(
+                [lap.model_dump(mode="json") for lap in laps],
+                limit=limit,
+                offset=offset,
+                max_bytes=MAX_TOOL_RESPONSE_BYTES,
+            )
+            if truncated:
+                logger.warning("Truncated get_driver_laps response", extra={"path": f"{session_key}:{driver_number}"})
+            return rows
 
     @mcp.tool(
         name="get_stints",
@@ -72,10 +104,22 @@ def create_mcp_server(
     async def get_stints(
         session_key: Annotated[int, Field(gt=0, description="OpenF1 session key")],
         driver_number: Annotated[int, Field(gt=0, le=99, description="Driver car number")],
+        limit: Annotated[
+            int, Field(default=DEFAULT_TOOL_RESULT_LIMIT, ge=1, le=MAX_TOOL_RESULT_LIMIT)
+        ] = DEFAULT_TOOL_RESULT_LIMIT,
+        offset: Annotated[int, Field(default=0, ge=0)] = 0,
     ) -> list[dict[str, Any]]:
         async with service_factory() as service:
             stints = await service.get_stints(session_key, driver_number)
-            return [stint.model_dump(mode="json") for stint in stints]
+            rows, truncated = bound_tool_results(
+                [stint.model_dump(mode="json") for stint in stints],
+                limit=limit,
+                offset=offset,
+                max_bytes=MAX_TOOL_RESPONSE_BYTES,
+            )
+            if truncated:
+                logger.warning("Truncated get_stints response", extra={"path": f"{session_key}:{driver_number}"})
+            return rows
 
     @mcp.tool(
         name="get_pit_stops",
@@ -83,10 +127,22 @@ def create_mcp_server(
     )
     async def get_pit_stops(
         session_key: Annotated[int, Field(gt=0, description="OpenF1 session key")],
+        limit: Annotated[
+            int, Field(default=DEFAULT_TOOL_RESULT_LIMIT, ge=1, le=MAX_TOOL_RESULT_LIMIT)
+        ] = DEFAULT_TOOL_RESULT_LIMIT,
+        offset: Annotated[int, Field(default=0, ge=0)] = 0,
     ) -> list[dict[str, Any]]:
         async with service_factory() as service:
             stops = await service.get_pit_stops(session_key)
-            return [stop.model_dump(mode="json") for stop in stops]
+            rows, truncated = bound_tool_results(
+                [stop.model_dump(mode="json") for stop in stops],
+                limit=limit,
+                offset=offset,
+                max_bytes=MAX_TOOL_RESPONSE_BYTES,
+            )
+            if truncated:
+                logger.warning("Truncated get_pit_stops response", extra={"path": str(session_key)})
+            return rows
 
     @mcp.tool(
         name="get_race_control_messages",
@@ -94,10 +150,22 @@ def create_mcp_server(
     )
     async def get_race_control_messages(
         session_key: Annotated[int, Field(gt=0, description="OpenF1 session key")],
+        limit: Annotated[
+            int, Field(default=DEFAULT_TOOL_RESULT_LIMIT, ge=1, le=MAX_TOOL_RESULT_LIMIT)
+        ] = DEFAULT_TOOL_RESULT_LIMIT,
+        offset: Annotated[int, Field(default=0, ge=0)] = 0,
     ) -> list[dict[str, Any]]:
         async with service_factory() as service:
             messages = await service.get_race_control_messages(session_key)
-            return [msg.model_dump(mode="json") for msg in messages]
+            rows, truncated = bound_tool_results(
+                [msg.model_dump(mode="json") for msg in messages],
+                limit=limit,
+                offset=offset,
+                max_bytes=MAX_TOOL_RESPONSE_BYTES,
+            )
+            if truncated:
+                logger.warning("Truncated get_race_control_messages response", extra={"path": str(session_key)})
+            return rows
 
     @mcp.tool(
         name="get_weather",
@@ -105,10 +173,22 @@ def create_mcp_server(
     )
     async def get_weather(
         session_key: Annotated[int, Field(gt=0, description="OpenF1 session key")],
+        limit: Annotated[
+            int, Field(default=DEFAULT_TOOL_RESULT_LIMIT, ge=1, le=MAX_TOOL_RESULT_LIMIT)
+        ] = DEFAULT_TOOL_RESULT_LIMIT,
+        offset: Annotated[int, Field(default=0, ge=0)] = 0,
     ) -> list[dict[str, Any]]:
         async with service_factory() as service:
             samples = await service.get_weather(session_key)
-            return [sample.model_dump(mode="json") for sample in samples]
+            rows, truncated = bound_tool_results(
+                [sample.model_dump(mode="json") for sample in samples],
+                limit=limit,
+                offset=offset,
+                max_bytes=MAX_TOOL_RESPONSE_BYTES,
+            )
+            if truncated:
+                logger.warning("Truncated get_weather response", extra={"path": str(session_key)})
+            return rows
 
     return mcp
 

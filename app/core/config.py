@@ -32,12 +32,34 @@ class Settings(BaseSettings):
     )
     groq_base_url: str = "https://api.groq.com/openai/v1"
     llm_timeout_seconds: float = 30.0
+    llm_max_retries: int = 3
+    llm_retry_base_seconds: float = 0.5
+    llm_retry_max_seconds: float = 8.0
     llm_temperature: float = 0.0
-    llm_max_tokens: int = 1200
+    llm_max_tokens: int = 4600
+
+    openf1_timeout_seconds: float = 15.0
+    openf1_max_retries: int = 3
+    openf1_retry_backoff_seconds: float = 0.5
+    openf1_retry_max_seconds: float = 10.0
+    openf1_min_request_interval_seconds: float = 0.35
+
+    mcp_connect_timeout_seconds: float = 10.0
+    mcp_call_timeout_seconds: float = 20.0
+    tool_default_limit: int = 200
+    tool_max_limit: int = 500
+    tool_max_response_bytes: int = 512_000
+
+    max_graph_iterations: int = 12
+    max_research_passes: int = 2
 
     celery_broker_url: str = "redis://localhost:6379/0"
     celery_result_backend: str = "redis://localhost:6379/1"
     celery_default_queue: str = "apexmind.research"
+    worker_task_soft_time_limit_seconds: int = 300
+    worker_task_hard_time_limit_seconds: int = 360
+    worker_stale_job_timeout_seconds: int = 600
+    worker_max_recovery_attempts: int = 3
 
 
 @lru_cache

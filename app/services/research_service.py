@@ -1,8 +1,11 @@
 """Business logic service for research jobs, reports, history, and Celery dispatch."""
 
 from collections.abc import Callable
+from datetime import datetime, timedelta, timezone
+from typing import Any
 from uuid import UUID, uuid4
 
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.schemas.research import (
@@ -16,6 +19,7 @@ from app.api.schemas.research import (
     SeasonRacesResponse,
     ThreadHistoryResponse,
 )
+from app.core.config import get_settings
 from app.core.logging import get_logger
 from app.db.models import ResearchJob
 from app.repositories.research_repository import ResearchRepository
@@ -53,6 +57,10 @@ class JobNotResumableError(ResearchServiceError):
 
 class ExternalDataError(ResearchServiceError):
     """Raised when retrieving race metadata from OpenF1 fails."""
+
+
+class IdempotencyConflictError(ResearchServiceError):
+    """Raised when an idempotency key is reused with conflicting payload."""
 
 
 class ResearchService:
@@ -106,39 +114,70 @@ class ResearchService:
             updated_at=job.updated_at,
         )
 
-    async def create_research_job(
-        self, request: ResearchRequest
+    @staticmethod
+    def _ensure_idempotent_match(
+        existing: ResearchJob, request: ResearchRequest
     ) -> ResearchCreateResponse:
-        if request.idempotency_key:
-            existing = await self._repo.get_job_by_idempotency_key(
-                request.idempotency_key
+        if (
+            existing.query != request.query
+            or existing.season != request.season
+            or existing.grand_prix != request.grand_prix
+        ):
+            raise IdempotencyConflictError(
+                "Idempotency key was already used for a different research request"
             )
+        logger.info(
+            "Returning existing research job for idempotency key",
+            extra={"job_id": str(existing.id)},
+        )
+        return ResearchCreateResponse(
+            job_id=existing.id,
+            thread_id=existing.thread_id,
+            status=existing.status,
+        )
+
+    async def create_research_job(
+        self,
+        request: ResearchRequest,
+        *,
+        idempotency_key_header: str | None = None,
+    ) -> ResearchCreateResponse:
+        header_key = idempotency_key_header.strip() if idempotency_key_header else None
+        body_key = request.idempotency_key.strip() if request.idempotency_key else None
+        if header_key and body_key and header_key != body_key:
+            raise IdempotencyConflictError(
+                "Idempotency-Key header conflicts with request body idempotency_key"
+            )
+        effective_key = body_key or header_key
+
+        if effective_key:
+            existing = await self._repo.get_job_by_idempotency_key(effective_key)
             if existing is not None:
-                logger.info(
-                    "Returning existing research job for idempotency key",
-                    extra={"job_id": str(existing.id)},
-                )
-                return ResearchCreateResponse(
-                    job_id=existing.id,
-                    thread_id=existing.thread_id,
-                    status=existing.status,
-                )
+                return self._ensure_idempotent_match(existing, request)
 
         thread_id = request.thread_id or f"thread-{uuid4()}"
         conversation = await self._repo.get_or_create_conversation_for_thread(
             thread_id, request.query
         )
-        job = await self._repo.create_job(
-            conversation_id=conversation.id,
-            thread_id=thread_id,
-            query=request.query,
-            season=request.season,
-            grand_prix=request.grand_prix,
-            idempotency_key=request.idempotency_key,
-            status="queued",
-        )
-        await self._repo.commit()
-        await self._repo.refresh(job)
+        try:
+            job = await self._repo.create_job(
+                conversation_id=conversation.id,
+                thread_id=thread_id,
+                query=request.query,
+                season=request.season,
+                grand_prix=request.grand_prix,
+                idempotency_key=effective_key,
+                status="queued",
+            )
+            await self._repo.commit()
+            await self._repo.refresh(job)
+        except IntegrityError:
+            await self._repo.rollback()
+            if effective_key:
+                existing = await self._repo.get_job_by_idempotency_key(effective_key)
+                if existing is not None:
+                    return self._ensure_idempotent_match(existing, request)
+            raise
 
         logger.info("Created research job", extra={"job_id": str(job.id)})
 
@@ -230,6 +269,63 @@ class ResearchService:
             retry_count=job.retry_count,
             task_id=task_id,
         )
+
+    async def recover_stale_jobs(
+        self, *, stale_after_seconds: int | None = None
+    ) -> dict[str, Any]:
+        """Recover running jobs orphaned by worker crashes from persistent state."""
+        cfg = get_settings()
+        timeout_s = (
+            stale_after_seconds
+            if stale_after_seconds is not None
+            else cfg.worker_stale_job_timeout_seconds
+        )
+        cutoff = datetime.now(timezone.utc) - timedelta(seconds=timeout_s)
+        stale_jobs = await self._repo.list_stale_running_jobs(cutoff)
+
+        requeued_ids: list[str] = []
+        failed_ids: list[str] = []
+        for job in stale_jobs:
+            if job.retry_count >= cfg.worker_max_recovery_attempts:
+                job.status = "failed"
+                job.error_message = (
+                    f"Worker crash recovery limit exceeded ({cfg.worker_max_recovery_attempts})"
+                )
+                job.completed_at = datetime.now(timezone.utc)
+                self._repo.add_agent_event(
+                    job_id=job.id,
+                    node_name="worker",
+                    event_type="worker_recovery_exhausted",
+                    status="failed",
+                    error_message=job.error_message,
+                )
+                failed_ids.append(str(job.id))
+            else:
+                job.status = "queued"
+                job.retry_count += 1
+                job.error_message = None
+                self._repo.add_agent_event(
+                    job_id=job.id,
+                    node_name="worker",
+                    event_type="worker_crash_recovered",
+                    status="queued",
+                    input_metadata={"retry_count": job.retry_count},
+                )
+                requeued_ids.append(str(job.id))
+
+        if stale_jobs:
+            await self._repo.commit()
+            enqueue_execute = self._get_enqueue_execute()
+            for job in stale_jobs:
+                if str(job.id) in requeued_ids:
+                    enqueue_execute(job.id, require_approval=False)
+
+        return {
+            "recovered_count": len(requeued_ids),
+            "failed_count": len(failed_ids),
+            "requeued_job_ids": requeued_ids,
+            "failed_job_ids": failed_ids,
+        }
 
     async def get_thread_history(
         self,

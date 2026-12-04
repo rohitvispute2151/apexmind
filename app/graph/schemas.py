@@ -5,6 +5,14 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 
+UncertaintyLabel = Literal[
+    "high_confidence",
+    "moderate_confidence",
+    "low_confidence",
+    "insufficient_evidence",
+]
+
+
 class ClaimEvidence(BaseModel):
     """Factual claim tied to a specific retrieved OpenF1 source and data payload."""
 
@@ -21,6 +29,7 @@ class ClaimEvidence(BaseModel):
     verification_status: Literal[
         "pending", "verified", "unsupported", "conflicting"
     ] = "pending"
+    uncertainty_label: Literal["low", "moderate", "high"] = "moderate"
     verification_note: str | None = None
 
 
@@ -48,6 +57,8 @@ class VerificationResult(BaseModel):
     missing_data: list[str] = Field(default_factory=list)
     needs_additional_research: bool = False
     targeted_data_requests: list[str] = Field(default_factory=list)
+    uncertainty_label: UncertaintyLabel = "insufficient_evidence"
+    uncertainty_reason: str | None = None
     notes: list[str] = Field(default_factory=list)
 
 
@@ -64,4 +75,6 @@ class FinalResearchReport(BaseModel):
     decisive_strategic_moments: list[str] = Field(default_factory=list)
     supporting_evidence: list[ClaimEvidence] = Field(default_factory=list)
     limitations_and_uncertainties: list[str] = Field(default_factory=list)
+    uncertainty_label: UncertaintyLabel = "insufficient_evidence"
+    uncertainty_reason: str | None = None
     markdown_content: str

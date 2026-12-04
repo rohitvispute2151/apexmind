@@ -2,6 +2,7 @@
 
 from typing import Any
 
+from app.core.resilience import sanitize_untrusted_text
 from app.graph.schemas import (
     AnalystOutput,
     FinalResearchReport,
@@ -34,17 +35,20 @@ async def synthesize_report_node(state: ResearchGraphState) -> dict[str, Any]:
         else AnalystOutput(analyst="tyre_analyst", summary="No tyre summary.")
     )
 
-    gp_name = (
+    raw_gp = (
         session.get("location")
         or session.get("country_name")
         or state.get("grand_prix")
         or "Grand Prix"
     )
+    gp_name = sanitize_untrusted_text(str(raw_gp), max_length=80) or "Grand Prix"
     season = session.get("year") or state.get("season") or ""
     title = f"{season} {gp_name} Strategy & Performance Report".strip()
+    safe_query = sanitize_untrusted_text(state["query"], max_length=500)
 
     executive_summary = (
-        f"Research question: {state['query']} — "
+        f"Research question: {safe_query} — "
+        f"Confidence: {verification.uncertainty_label}. "
         f"Verified {len(verification.verified_claims)} evidence-backed claim(s) across "
         f"race context, pit-stop strategy, and tyre stint performance"
         + (
@@ -69,6 +73,10 @@ async def synthesize_report_node(state: ResearchGraphState) -> dict[str, Any]:
         ][:5]
 
     limitations: list[str] = []
+    if verification.uncertainty_reason:
+        limitations.append(
+            f"Uncertainty assessment ({verification.uncertainty_label}): {verification.uncertainty_reason}"
+        )
     limitations.extend(race_out.caveats)
     limitations.extend(strategy_out.caveats)
     limitations.extend(tyre_out.caveats)
@@ -114,6 +122,11 @@ async def synthesize_report_node(state: ResearchGraphState) -> dict[str, Any]:
         decisive_strategic_moments=decisive_moments,
         supporting_evidence=verification.verified_claims,
         limitations_and_uncertainties=limitations,
+        uncertainty_label=verification.uncertainty_label,
+        uncertainty_reason=verification.uncertainty_reason,
         markdown_content="\n\n".join(markdown_sections),
     )
-    return {"final_report": report.model_dump(mode="json")}
+    return {
+        "final_report": report.model_dump(mode="json"),
+        "iteration_count": state.get("iteration_count", 0) + 1,
+    }

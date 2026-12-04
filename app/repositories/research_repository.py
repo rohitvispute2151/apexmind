@@ -1,5 +1,6 @@
 """Database repository encapsulating all SQLAlchemy queries and persistence."""
 
+from datetime import datetime
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
@@ -92,6 +93,10 @@ class ResearchRepository:
         job_id: UUID,
         final_report: dict[str, Any],
     ) -> ResearchReport:
+        existing = await self.get_report_by_job_id(job_id)
+        if existing is not None:
+            return existing
+
         report_row = ResearchReport(
             job_id=job_id,
             title=final_report["title"][:255],
@@ -184,8 +189,25 @@ class ResearchRepository:
             return None
         return await self._session.get(Conversation, conversation_id)
 
+    async def list_stale_running_jobs(
+        self, stale_before: datetime, *, limit: int = 50
+    ) -> list[ResearchJob]:
+        result = await self._session.scalars(
+            select(ResearchJob)
+            .where(
+                ResearchJob.status == "running",
+                ResearchJob.updated_at < stale_before,
+            )
+            .order_by(ResearchJob.updated_at.asc())
+            .limit(limit)
+        )
+        return list(result.all())
+
     async def commit(self) -> None:
         await self._session.commit()
+
+    async def rollback(self) -> None:
+        await self._session.rollback()
 
     async def refresh(self, instance: object) -> None:
         await self._session.refresh(instance)

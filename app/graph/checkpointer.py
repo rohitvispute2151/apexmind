@@ -17,9 +17,14 @@ def normalize_postgres_conn_string(database_url: str) -> str:
     return database_url
 
 
-def get_thread_config(thread_id: str) -> dict[str, Any]:
+def get_thread_config(
+    thread_id: str, *, recursion_limit: int | None = None
+) -> dict[str, Any]:
     """Build a LangGraph runnable config bound to a stable conversation thread ID."""
-    return {"configurable": {"thread_id": thread_id}}
+    config: dict[str, Any] = {"configurable": {"thread_id": thread_id}}
+    if recursion_limit is not None:
+        config["recursion_limit"] = recursion_limit
+    return config
 
 
 @asynccontextmanager

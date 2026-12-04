@@ -3,6 +3,7 @@
 from statistics import mean
 from typing import Any
 
+from app.core.resilience import sanitize_untrusted_text
 from app.graph.schemas import AnalystOutput, ClaimEvidence
 from app.graph.state import ResearchGraphState
 
@@ -13,8 +14,8 @@ def _driver_label_map(drivers: list[dict[str, Any]]) -> dict[int, str]:
         num = d.get("driver_number")
         if num is None:
             continue
-        acronym = d.get("name_acronym") or f"#{num}"
-        team = d.get("team_name") or "Unknown Team"
+        acronym = sanitize_untrusted_text(d.get("name_acronym"), max_length=16) or f"#{num}"
+        team = sanitize_untrusted_text(d.get("team_name"), max_length=60) or "Unknown Team"
         labels[int(num)] = f"{acronym} ({team})"
     return labels
 
@@ -37,9 +38,11 @@ async def race_researcher_node(state: ResearchGraphState) -> dict[str, Any]:
     caveats: list[str] = []
 
     if session:
-        gp_label = session.get("location") or session.get("country_name") or "Race"
+        raw_gp = session.get("location") or session.get("country_name") or "Race"
+        gp_label = sanitize_untrusted_text(raw_gp, max_length=80) or "Race"
+        sess_name = sanitize_untrusted_text(session.get("session_name"), max_length=40) or "Race"
         findings.append(
-            f"Session {session_key} resolved for {session.get('year')} {gp_label} ({session.get('session_name')})."
+            f"Session {session_key} resolved for {session.get('year')} {gp_label} ({sess_name})."
         )
         claims.append(
             ClaimEvidence(
@@ -51,7 +54,7 @@ async def race_researcher_node(state: ResearchGraphState) -> dict[str, Any]:
                 supporting_data={
                     "session_key": session_key,
                     "year": session.get("year"),
-                    "location": session.get("location"),
+                    "location": gp_label,
                 },
                 confidence=1.0,
             )
@@ -74,7 +77,9 @@ async def race_researcher_node(state: ResearchGraphState) -> dict[str, Any]:
         for msg in key_events[:15]:
             lap = msg.get("lap_number")
             lap_prefix = f"Lap {lap}: " if lap is not None else ""
-            timeline.append(f"{lap_prefix}[{msg.get('category', 'Event')}] {msg.get('message', '')}")
+            cat = sanitize_untrusted_text(msg.get("category") or "Event", max_length=40) or "Event"
+            safe_msg = sanitize_untrusted_text(msg.get("message") or "", max_length=240)
+            timeline.append(f"{lap_prefix}[{cat}] {safe_msg}")
 
         findings.append(
             f"Extracted {len(key_events)} key race-control events out of {len(race_control)} messages."
@@ -299,7 +304,7 @@ async def tyre_analyst_node(state: ResearchGraphState) -> dict[str, Any]:
 
         for stint in stints:
             stint_num = int(stint.get("stint_number") or 1)
-            compound = str(stint.get("compound") or "UNKNOWN")
+            compound = sanitize_untrusted_text(stint.get("compound") or "UNKNOWN", max_length=24) or "UNKNOWN"
             lap_start = int(stint.get("lap_start") or 1)
             lap_end = int(stint.get("lap_end") or lap_start)
 

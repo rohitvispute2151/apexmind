@@ -21,6 +21,9 @@ celery_app.conf.update(
     enable_utc=True,
     task_default_queue=settings.celery_default_queue,
     task_acks_late=True,
+    task_reject_on_worker_lost=True,
+    task_soft_time_limit=settings.worker_task_soft_time_limit_seconds,
+    task_time_limit=settings.worker_task_hard_time_limit_seconds,
     worker_prefetch_multiplier=1,
     broker_connection_retry_on_startup=True,
 )

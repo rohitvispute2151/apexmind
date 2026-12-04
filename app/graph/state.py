@@ -32,6 +32,9 @@ class ResearchGraphState(TypedDict, total=False):
     # Verification & bounded loop tracking
     verification_result: dict[str, Any]
     research_passes: int
+    iteration_count: int
+    max_iterations: int
+    max_research_passes: int
 
     # Final synthesized report
     final_report: dict[str, Any]

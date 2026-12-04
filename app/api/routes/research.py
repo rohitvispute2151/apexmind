@@ -1,7 +1,7 @@
 from typing import Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Body, Depends, HTTPException, Path, Query, status
+from fastapi import APIRouter, Body, Depends, Header, HTTPException, Path, Query, status
 from fastapi.responses import PlainTextResponse
 
 from app.api.dependencies import get_research_service
@@ -13,10 +13,12 @@ from app.api.schemas.research import (
     ResearchResumeResponse,
     ResearchStatusResponse,
     SeasonRacesResponse,
+    StaleJobRecoveryResponse,
     ThreadHistoryResponse,
 )
 from app.services.research_service import (
     ExternalDataError,
+    IdempotencyConflictError,
     JobNotFoundError,
     JobNotResumableError,
     ReportNotFoundError,
@@ -60,9 +62,32 @@ async def get_research_report_markdown(
 )
 async def create_research_job(
     request: ResearchRequest,
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
     service: ResearchService = Depends(get_research_service),
 ) -> ResearchCreateResponse:
-    return await service.create_research_job(request)
+    try:
+        return await service.create_research_job(
+            request, idempotency_key_header=idempotency_key
+        )
+    except IdempotencyConflictError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail=str(exc)
+        ) from exc
+
+
+@research.post(
+    "/recover",
+    response_model=StaleJobRecoveryResponse,
+    status_code=status.HTTP_200_OK,
+)
+async def recover_stale_research_jobs(
+    stale_after_seconds: int | None = Query(default=None, ge=10, le=86400),
+    service: ResearchService = Depends(get_research_service),
+) -> StaleJobRecoveryResponse:
+    result = await service.recover_stale_jobs(
+        stale_after_seconds=stale_after_seconds
+    )
+    return StaleJobRecoveryResponse(**result)
 
 
 @research.get(

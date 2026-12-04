@@ -4,10 +4,13 @@ from datetime import datetime, timezone
 from typing import Any
 from uuid import UUID
 
+from langgraph.errors import GraphRecursionError
 from langgraph.types import Command
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import get_settings
 from app.core.logging import get_logger
+from app.core.resilience import sanitize_untrusted_text
 from app.db.models import ResearchJob
 from app.graph.checkpointer import get_thread_config, postgres_checkpointer
 from app.repositories.research_repository import ResearchRepository
@@ -25,10 +28,17 @@ def build_compact_conversation_summary(
     executive_summary: str,
 ) -> str:
     """Maintain a compact rolling summary of research completed on a conversation thread."""
+    safe_query = sanitize_untrusted_text(query, max_length=140)
+    safe_title = sanitize_untrusted_text(report_title, max_length=100)
     first_line = executive_summary.strip().splitlines()[0] if executive_summary else ""
-    entry = f"- Q: {query[:140]} | Report: {report_title[:100]} ({first_line[:160]})"
+    safe_exec = sanitize_untrusted_text(first_line, max_length=160)
+    entry = f"- Q: {safe_query} | Report: {safe_title} ({safe_exec})"
 
-    lines = [line for line in (previous_summary or "").splitlines() if line.strip()]
+    lines = [
+        sanitize_untrusted_text(line, max_length=420)
+        for line in (previous_summary or "").splitlines()
+        if line.strip()
+    ]
     lines.append(entry)
 
     while len("\n".join(lines)) > MAX_CONVERSATION_SUMMARY_CHARS and len(lines) > 1:
@@ -114,18 +124,56 @@ class ResearchRunner:
         *,
         require_approval: bool = False,
     ) -> dict[str, Any]:
-        """Run a research job with PostgreSQL checkpointing; pauses if approval is required."""
+        """Run a research job with PostgreSQL checkpointing and crash recovery."""
+        cfg = get_settings()
         repo = ResearchRepository(session)
         job = await repo.get_job_by_id(job_id)
         if job is None:
             raise ValueError(f"ResearchJob '{job_id}' not found")
 
+        if job.status == "completed":
+            return {"status": "completed", "interrupt": None}
+
+        existing_report = await repo.get_report_by_job_id(job.id)
+        if existing_report is not None:
+            job.status = "completed"
+            job.progress = 100
+            job.completed_at = job.completed_at or datetime.now(timezone.utc)
+            await repo.commit()
+            return {"status": "completed", "interrupt": None}
+
+        if job.status == "running" and job.started_at is not None:
+            job.retry_count += 1
+            if job.retry_count > cfg.worker_max_recovery_attempts:
+                job.status = "failed"
+                job.error_message = (
+                    f"Worker crash recovery limit exceeded ({cfg.worker_max_recovery_attempts})"
+                )
+                job.completed_at = datetime.now(timezone.utc)
+                repo.add_agent_event(
+                    job_id=job.id,
+                    node_name="worker",
+                    event_type="worker_recovery_exhausted",
+                    status="failed",
+                    error_message=job.error_message,
+                )
+                await repo.commit()
+                return {"status": "failed", "interrupt": None}
+            repo.add_agent_event(
+                job_id=job.id,
+                node_name="worker",
+                event_type="worker_recovery_started",
+                status="running",
+                input_metadata={"retry_count": job.retry_count},
+            )
+
         conversation = await repo.get_conversation_by_id(job.conversation_id)
         conversation_summary = conversation.summary if conversation else None
 
         job.status = "running"
+        job.error_message = None
         job.started_at = job.started_at or datetime.now(timezone.utc)
-        job.progress = 10
+        job.progress = max(job.progress or 0, 10)
         await repo.commit()
 
         initial_state = {
@@ -135,8 +183,13 @@ class ResearchRunner:
             "thread_id": job.thread_id,
             "conversation_summary": conversation_summary,
             "require_approval": require_approval,
+            "iteration_count": 0,
+            "max_iterations": cfg.max_graph_iterations,
+            "max_research_passes": cfg.max_research_passes,
         }
-        config = get_thread_config(job.thread_id)
+        config = get_thread_config(
+            job.thread_id, recursion_limit=cfg.max_graph_iterations
+        )
 
         try:
             if self._compiled_graph is not None:
@@ -147,6 +200,21 @@ class ResearchRunner:
                 async with postgres_checkpointer() as checkpointer:
                     graph = build_research_graph(checkpointer=checkpointer)
                     result = await graph.ainvoke(initial_state, config=config)
+        except GraphRecursionError as exc:
+            job.status = "failed"
+            job.error_message = (
+                f"Maximum graph iteration limit reached ({cfg.max_graph_iterations})"
+            )
+            job.completed_at = datetime.now(timezone.utc)
+            repo.add_agent_event(
+                job_id=job.id,
+                node_name="workflow",
+                event_type="iteration_limit_exceeded",
+                status="failed",
+                error_message=str(exc),
+            )
+            await repo.commit()
+            raise
         except Exception as exc:
             job.status = "failed"
             job.error_message = str(exc)
@@ -205,7 +273,10 @@ class ResearchRunner:
         )
         await repo.commit()
 
-        config = get_thread_config(job.thread_id)
+        cfg = get_settings()
+        config = get_thread_config(
+            job.thread_id, recursion_limit=cfg.max_graph_iterations
+        )
         resume_cmd = Command(resume={"approved": approved, "comment": comment})
 
         try:

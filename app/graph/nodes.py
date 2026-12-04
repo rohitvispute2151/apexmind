@@ -1,11 +1,13 @@
 """Planner and MCP data-retrieval nodes for the ApexMind LangGraph workflow."""
 
+import asyncio
 from collections.abc import Callable
 from contextlib import AbstractAsyncContextManager
 from typing import Any
 
 from langgraph.types import interrupt
 
+from app.core.config import get_settings
 from app.core.logging import get_logger
 from app.graph.state import ResearchGraphState
 from app.mcp.client import MCPClientError, OpenF1MCPClient
@@ -58,11 +60,15 @@ async def run_planner_node(
         grand_prix=state.get("grand_prix"),
         conversation_summary=state.get("conversation_summary"),
     )
+    cfg = get_settings()
     logger.info("Planner node completed", extra={"path": "planner"})
     return {
         "plan": plan.model_dump(mode="json"),
         "retrieval_pass": state.get("retrieval_pass", 0),
         "research_passes": state.get("research_passes", 0),
+        "iteration_count": state.get("iteration_count", 0) + 1,
+        "max_iterations": state.get("max_iterations") or cfg.max_graph_iterations,
+        "max_research_passes": state.get("max_research_passes") or cfg.max_research_passes,
     }
 
 
@@ -127,9 +133,29 @@ async def run_retrieve_data_node(
     mcp_client_factory: MCPClientFactory = OpenF1MCPClient,
 ) -> dict[str, Any]:
     """Step 2: Call validated MCP tools based on the research plan and targeted requests."""
+    cfg = get_settings()
+    max_passes = state.get("max_research_passes") or cfg.max_research_passes
+    current_pass = state.get("retrieval_pass", 0)
+    iteration_count = state.get("iteration_count", 0) + 1
+
     plan = ValidatedResearchPlan.model_validate(state["plan"])
     retrieved = dict(state.get("retrieved_data") or {})
     fetched_endpoints: set[str] = set(retrieved.get("fetched_endpoints") or [])
+    errors: list[str] = list(retrieved.get("errors") or [])
+
+    if current_pass >= max_passes:
+        logger.warning(
+            "Maximum research retrieval passes reached; skipping additional retrieval",
+            extra={"path": f"pass={current_pass}/{max_passes}"},
+        )
+        retrieved["errors"] = errors
+        retrieved["fetched_endpoints"] = sorted(fetched_endpoints)
+        return {
+            "retrieved_data": retrieved,
+            "retrieval_pass": current_pass,
+            "iteration_count": iteration_count,
+            "targeted_data_requests": [],
+        }
 
     requested_data: set[str] = set()
     for task in plan.tasks:
@@ -143,107 +169,122 @@ async def run_retrieve_data_node(
 
     season = state.get("season") or 2024
     grand_prix = state.get("grand_prix") or state["query"]
-    errors: list[str] = list(retrieved.get("errors") or [])
 
-    async with mcp_client_factory() as client:
-        await client.discover_tools()
+    try:
+        async with mcp_client_factory() as client:
+            if hasattr(client, "set_allowed_tools"):
+                client.set_allowed_tools(
+                    allowed_tools | {"find_race_session", "get_session_drivers"}
+                )
+            await client.discover_tools()
 
-        session_dict = retrieved.get("session")
-        if session_dict is None:
-            try:
-                session = await client.find_race_session(season, grand_prix)
-                session_dict = session.model_dump(mode="json")
-                retrieved["session"] = session_dict
-                fetched_endpoints.add("/sessions")
-            except MCPClientError as exc:
-                errors.append(f"find_race_session failed: {exc}")
-                retrieved["errors"] = errors
-                retrieved["fetched_endpoints"] = sorted(fetched_endpoints)
-                return {
-                    "retrieved_data": retrieved,
-                    "retrieval_pass": state.get("retrieval_pass", 0) + 1,
-                    "targeted_data_requests": [],
-                }
+            session_dict = retrieved.get("session")
+            if session_dict is None:
+                try:
+                    session = await client.find_race_session(season, grand_prix)
+                    session_dict = session.model_dump(mode="json")
+                    retrieved["session"] = session_dict
+                    fetched_endpoints.add("/sessions")
+                except MCPClientError as exc:
+                    errors.append(f"find_race_session failed: {exc}")
+                    retrieved["errors"] = errors
+                    retrieved["fetched_endpoints"] = sorted(fetched_endpoints)
+                    return {
+                        "retrieved_data": retrieved,
+                        "retrieval_pass": current_pass + 1,
+                        "iteration_count": iteration_count,
+                        "targeted_data_requests": [],
+                    }
 
-        session_key = int(session_dict["session_key"])
+            session_key = int(session_dict["session_key"])
 
-        drivers_list = retrieved.get("drivers")
-        if drivers_list is None:
-            try:
-                drivers = await client.get_session_drivers(session_key)
-                drivers_list = [d.model_dump(mode="json") for d in drivers]
-                retrieved["drivers"] = drivers_list
-                fetched_endpoints.add("/drivers")
-            except MCPClientError as exc:
-                errors.append(f"get_session_drivers failed: {exc}")
-                drivers_list = []
-                retrieved["drivers"] = drivers_list
+            drivers_list = retrieved.get("drivers")
+            if drivers_list is None:
+                try:
+                    drivers = await client.get_session_drivers(session_key)
+                    drivers_list = [d.model_dump(mode="json") for d in drivers]
+                    retrieved["drivers"] = drivers_list
+                    fetched_endpoints.add("/drivers")
+                except MCPClientError as exc:
+                    errors.append(f"get_session_drivers failed: {exc}")
+                    drivers_list = []
+                    retrieved["drivers"] = drivers_list
 
-        target_drivers = _select_target_drivers(
-            state["query"],
-            drivers_list,
-            state.get("driver_numbers"),
+            target_drivers = _select_target_drivers(
+                state["query"],
+                drivers_list,
+                state.get("driver_numbers"),
+            )
+            retrieved["target_driver_numbers"] = target_drivers
+
+            if "get_driver_laps" in allowed_tools and "laps" not in retrieved:
+                laps_by_driver: dict[str, list[dict[str, Any]]] = {}
+                for drv in target_drivers:
+                    try:
+                        laps = await client.get_driver_laps(session_key, drv)
+                        laps_by_driver[str(drv)] = [
+                            lap.model_dump(mode="json") for lap in laps
+                        ]
+                    except MCPClientError as exc:
+                        errors.append(f"get_driver_laps({drv}) failed: {exc}")
+                if laps_by_driver:
+                    retrieved["laps"] = laps_by_driver
+                    fetched_endpoints.add("/laps")
+
+            if "get_stints" in allowed_tools and "stints" not in retrieved:
+                stints_by_driver: dict[str, list[dict[str, Any]]] = {}
+                for drv in target_drivers:
+                    try:
+                        stints = await client.get_stints(session_key, drv)
+                        stints_by_driver[str(drv)] = [
+                            s.model_dump(mode="json") for s in stints
+                        ]
+                    except MCPClientError as exc:
+                        errors.append(f"get_stints({drv}) failed: {exc}")
+                if stints_by_driver:
+                    retrieved["stints"] = stints_by_driver
+                    fetched_endpoints.add("/stints")
+
+            if "get_pit_stops" in allowed_tools and "pit_stops" not in retrieved:
+                try:
+                    pits = await client.get_pit_stops(session_key)
+                    retrieved["pit_stops"] = [p.model_dump(mode="json") for p in pits]
+                    fetched_endpoints.add("/pit")
+                except MCPClientError as exc:
+                    errors.append(f"get_pit_stops failed: {exc}")
+
+            if (
+                "get_race_control_messages" in allowed_tools
+                and "race_control" not in retrieved
+            ):
+                try:
+                    rc = await client.get_race_control_messages(session_key)
+                    retrieved["race_control"] = [m.model_dump(mode="json") for m in rc]
+                    fetched_endpoints.add("/race_control")
+                except MCPClientError as exc:
+                    errors.append(f"get_race_control_messages failed: {exc}")
+
+            if "get_weather" in allowed_tools and "weather" not in retrieved:
+                try:
+                    weather = await client.get_weather(session_key)
+                    retrieved["weather"] = [w.model_dump(mode="json") for w in weather]
+                    fetched_endpoints.add("/weather")
+                except MCPClientError as exc:
+                    errors.append(f"get_weather failed: {exc}")
+    except (MCPClientError, TimeoutError, asyncio.TimeoutError, OSError) as exc:
+        logger.warning(
+            "MCP unavailable during data retrieval; falling back to controlled synthesis",
+            extra={"path": str(exc)},
         )
-        retrieved["target_driver_numbers"] = target_drivers
-
-        if "get_driver_laps" in allowed_tools and "laps" not in retrieved:
-            laps_by_driver: dict[str, list[dict[str, Any]]] = {}
-            for drv in target_drivers:
-                try:
-                    laps = await client.get_driver_laps(session_key, drv)
-                    laps_by_driver[str(drv)] = [
-                        lap.model_dump(mode="json") for lap in laps
-                    ]
-                except MCPClientError as exc:
-                    errors.append(f"get_driver_laps({drv}) failed: {exc}")
-            retrieved["laps"] = laps_by_driver
-            fetched_endpoints.add("/laps")
-
-        if "get_stints" in allowed_tools and "stints" not in retrieved:
-            stints_by_driver: dict[str, list[dict[str, Any]]] = {}
-            for drv in target_drivers:
-                try:
-                    stints = await client.get_stints(session_key, drv)
-                    stints_by_driver[str(drv)] = [
-                        s.model_dump(mode="json") for s in stints
-                    ]
-                except MCPClientError as exc:
-                    errors.append(f"get_stints({drv}) failed: {exc}")
-            retrieved["stints"] = stints_by_driver
-            fetched_endpoints.add("/stints")
-
-        if "get_pit_stops" in allowed_tools and "pit_stops" not in retrieved:
-            try:
-                pits = await client.get_pit_stops(session_key)
-                retrieved["pit_stops"] = [p.model_dump(mode="json") for p in pits]
-                fetched_endpoints.add("/pit")
-            except MCPClientError as exc:
-                errors.append(f"get_pit_stops failed: {exc}")
-
-        if (
-            "get_race_control_messages" in allowed_tools
-            and "race_control" not in retrieved
-        ):
-            try:
-                rc = await client.get_race_control_messages(session_key)
-                retrieved["race_control"] = [m.model_dump(mode="json") for m in rc]
-                fetched_endpoints.add("/race_control")
-            except MCPClientError as exc:
-                errors.append(f"get_race_control_messages failed: {exc}")
-
-        if "get_weather" in allowed_tools and "weather" not in retrieved:
-            try:
-                weather = await client.get_weather(session_key)
-                retrieved["weather"] = [w.model_dump(mode="json") for w in weather]
-                fetched_endpoints.add("/weather")
-            except MCPClientError as exc:
-                errors.append(f"get_weather failed: {exc}")
+        retrieved["mcp_unavailable"] = True
+        errors.append(f"mcp_unavailable: {exc}")
 
     retrieved["errors"] = errors
     retrieved["fetched_endpoints"] = sorted(fetched_endpoints)
 
     return {
         "retrieved_data": retrieved,
-        "retrieval_pass": state.get("retrieval_pass", 0) + 1,
+        "retrieval_pass": current_pass + 1,
+        "iteration_count": iteration_count,
         "targeted_data_requests": [],
     }

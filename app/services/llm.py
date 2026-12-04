@@ -1,5 +1,6 @@
 """Configurable async LLM service with Google Gemini primary and Groq fallback."""
 
+import asyncio
 import json
 from dataclasses import dataclass
 from typing import Any, TypeVar
@@ -9,6 +10,7 @@ from pydantic import BaseModel, ValidationError
 
 from app.core.config import Settings, get_settings
 from app.core.logging import get_logger
+from app.core.resilience import RetryPolicy
 
 logger = get_logger(__name__)
 
@@ -36,9 +38,16 @@ class LLMTimeoutError(LLMError):
 class LLMHTTPError(LLMError):
     """Raised when an LLM API returns an HTTP error status."""
 
-    def __init__(self, status_code: int, detail: str) -> None:
+    def __init__(
+        self, status_code: int, detail: str, *, retry_after: str | None = None
+    ) -> None:
         self.status_code = status_code
+        self.retry_after = retry_after
         super().__init__(f"LLM HTTP {status_code}: {detail}")
+
+
+class LLMRateLimitError(LLMHTTPError):
+    """Raised when an LLM API returns HTTP 429 Too Many Requests."""
 
 
 class LLMResponseFormatError(LLMError):
@@ -69,6 +78,9 @@ class LLMService:
         fallback_api_key: str | None = None,
         fallback_base_url: str | None = None,
         timeout_seconds: float | None = None,
+        max_retries: int | None = None,
+        retry_base_seconds: float | None = None,
+        retry_max_seconds: float | None = None,
         temperature: float | None = None,
         max_tokens: int | None = None,
         client: httpx.AsyncClient | None = None,
@@ -103,6 +115,21 @@ class LLMService:
 
         self.timeout_seconds = (
             timeout_seconds if timeout_seconds is not None else cfg.llm_timeout_seconds
+        )
+        self.retry_policy = RetryPolicy(
+            max_retries=(
+                max_retries if max_retries is not None else cfg.llm_max_retries
+            ),
+            base_seconds=(
+                retry_base_seconds
+                if retry_base_seconds is not None
+                else cfg.llm_retry_base_seconds
+            ),
+            max_seconds=(
+                retry_max_seconds
+                if retry_max_seconds is not None
+                else cfg.llm_retry_max_seconds
+            ),
         )
         self.temperature = (
             temperature if temperature is not None else cfg.llm_temperature
@@ -183,7 +210,7 @@ class LLMService:
 
         if primary.api_key:
             try:
-                raw_content = await self._call_target(
+                raw_content = await self._call_target_with_retry(
                     target=primary,
                     system_prompt=system_prompt,
                     user_prompt=user_prompt,
@@ -197,7 +224,7 @@ class LLMService:
                     "Primary LLM provider failed, falling back",
                     extra={"path": f"{primary.provider}->{fallback.provider}"},
                 )
-                raw_content = await self._call_target(
+                raw_content = await self._call_target_with_retry(
                     target=fallback,
                     system_prompt=system_prompt,
                     user_prompt=user_prompt,
@@ -210,13 +237,58 @@ class LLMService:
             "Primary LLM API key missing; using fallback provider",
             extra={"path": fallback.provider},
         )
-        raw_content = await self._call_target(
+        raw_content = await self._call_target_with_retry(
             target=fallback,
             system_prompt=system_prompt,
             user_prompt=user_prompt,
             json_schema=json_schema,
         )
         return self._parse_and_validate(raw_content, response_schema)
+
+    @staticmethod
+    def _is_retryable_error(exc: LLMError) -> bool:
+        if isinstance(exc, (LLMConfigurationError, LLMResponseFormatError)):
+            return False
+        if isinstance(exc, LLMRateLimitError):
+            return True
+        if isinstance(exc, LLMHTTPError):
+            return exc.status_code in {408, 429, 500, 502, 503, 504}
+        return isinstance(exc, (LLMTimeoutError, LLMError))
+
+    async def _call_target_with_retry(
+        self,
+        *,
+        target: _ProviderTarget,
+        system_prompt: str,
+        user_prompt: str,
+        json_schema: dict[str, Any],
+    ) -> str:
+        """Invoke a provider target with exponential backoff + jitter on transient errors."""
+        for attempt in range(self.retry_policy.max_retries + 1):
+            try:
+                return await self._call_target(
+                    target=target,
+                    system_prompt=system_prompt,
+                    user_prompt=user_prompt,
+                    json_schema=json_schema,
+                )
+            except LLMError as exc:
+                if (
+                    not self._is_retryable_error(exc)
+                    or attempt >= self.retry_policy.max_retries
+                ):
+                    raise
+                retry_after = exc.retry_after if isinstance(exc, LLMHTTPError) else None
+                delay = self.retry_policy.delay_for_attempt(
+                    attempt, retry_after_header=retry_after
+                )
+                logger.warning(
+                    "Transient LLM failure, retrying with backoff",
+                    extra={"path": f"{target.provider}:attempt={attempt + 1}"},
+                )
+                await asyncio.sleep(delay)
+
+        raise LLMError("LLM retry loop exited unexpectedly")
 
     async def _call_target(
         self,
@@ -317,13 +389,25 @@ class LLMService:
         self, url: str, *, headers: dict[str, str], body: dict[str, Any]
     ) -> dict[str, Any]:
         try:
-            response = await self._client.post(url, headers=headers, json=body)
-        except httpx.TimeoutException as exc:
-            raise LLMTimeoutError("LLM API request timed out") from exc
+            response = await asyncio.wait_for(
+                self._client.post(url, headers=headers, json=body),
+                timeout=self.timeout_seconds,
+            )
+        except (TimeoutError, asyncio.TimeoutError, httpx.TimeoutException) as exc:
+            raise LLMTimeoutError(
+                f"LLM API request timed out after {self.timeout_seconds:.1f}s"
+            ) from exc
         except httpx.HTTPError as exc:
             raise LLMError(f"LLM transport error: {exc}") from exc
 
+        retry_after = response.headers.get("Retry-After")
+        if response.status_code == 429:
+            raise LLMRateLimitError(
+                429, response.text[:300], retry_after=retry_after
+            )
         if response.status_code >= 400:
-            raise LLMHTTPError(response.status_code, response.text[:300])
+            raise LLMHTTPError(
+                response.status_code, response.text[:300], retry_after=retry_after
+            )
 
         return response.json()
