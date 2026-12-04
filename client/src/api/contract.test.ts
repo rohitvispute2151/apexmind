@@ -8,6 +8,7 @@ import {
   ResearchReportResponseSchema,
   ResearchResumeResponseSchema,
   ResearchStatusResponseSchema,
+  SeasonRacesResponseSchema,
   ThreadHistoryResponseSchema,
 } from "./schemas";
 
@@ -23,6 +24,7 @@ describe("Backend OpenAPI & Live Response Contract", () => {
         "/api/v1/research/{job_id}/report/markdown",
         "/api/v1/research/{job_id}/resume",
         "/api/v1/research/threads/{thread_id}/history",
+        "/api/v1/research/seasons/{year}/races",
       ])
     );
   });
@@ -77,6 +79,12 @@ describe("Backend OpenAPI & Live Response Contract", () => {
     );
     expect(history.total).toBeGreaterThanOrEqual(1);
     expect(history.jobs.length).toBeGreaterThanOrEqual(1);
+
+    const seasonRaces = SeasonRacesResponseSchema.parse(
+      captured.season_races_2024_200.body
+    );
+    expect(seasonRaces.year).toBe(2024);
+    expect(seasonRaces.races.length).toBe(24);
   });
 
   it("validates captured 404/409/422 error payloads and rejects drifted payloads", () => {

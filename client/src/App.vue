@@ -1,70 +1,130 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { RouterLink, RouterView } from "vue-router";
+import CommandPalette from "@/components/CommandPalette.vue";
 import { useHealthQuery } from "@/queries/researchQueries";
 import { useUiStore } from "@/stores/uiStore";
 
 const uiStore = useUiStore();
 const healthQuery = useHealthQuery();
 
-const healthStatus = computed(() => {
+const healthMeta = computed(() => {
   if (healthQuery.isLoading.value) {
-    return { label: "CHECKING", glyph: "●", cls: "health-neutral" };
+    return { label: "SYNCING", cls: "hl-neutral" };
   }
   if (healthQuery.isError.value) {
-    return { label: "API OFFLINE", glyph: "✕", cls: "health-red" };
+    return { label: "API OFFLINE", cls: "hl-red" };
   }
   if (healthQuery.data.value?.database === "connected") {
-    return { label: "DB CONNECTED", glyph: "✓", cls: "health-green" };
+    return { label: "ONLINE", cls: "hl-green" };
   }
-  return { label: "DEGRADED", glyph: "◆", cls: "health-yellow" };
+  return { label: "DEGRADED", cls: "hl-yellow" };
 });
 </script>
 
 <template>
-  <div class="app-shell">
-    <a class="skip-link" href="#main-content">Skip to main content</a>
-    <header class="pit-header">
-      <div class="header-inner">
-        <div class="brand-group">
-          <RouterLink to="/" class="brand-link">
-            <span class="brand-stripe" aria-hidden="true" />
-            <span class="brand-title">APEXMIND</span>
-            <span class="brand-sub">PIT WALL</span>
-          </RouterLink>
-        </div>
+  <div class="console-shell">
+    <a class="skip-link" href="#main-content">Skip to mission stage</a>
 
-        <nav class="header-actions" aria-label="Primary controls">
-          <RouterLink to="/" class="nav-link">Race Control</RouterLink>
-          <span
-            class="health-pill"
-            :class="healthStatus.cls"
-            role="status"
-            :aria-label="`System health: ${healthStatus.label}`"
-          >
-            <span aria-hidden="true">{{ healthStatus.glyph }}</span>
-            <span>{{ healthStatus.label }}</span>
-          </span>
-          <button
-            type="button"
-            class="btn theme-btn"
-            :aria-pressed="uiStore.theme === 'light'"
-            @click="uiStore.toggleTheme()"
-          >
-            {{ uiStore.theme === "dark" ? "☀ Light" : "☾ Dark" }}
-          </button>
-        </nav>
+    <header class="top-bar">
+      <div class="bar-left">
+        <button
+          type="button"
+          class="mobile-toggle btn"
+          aria-label="Toggle thread rail"
+          @click="uiStore.mobileRailOpen = !uiStore.mobileRailOpen"
+        >
+          Threads
+        </button>
+
+        <RouterLink to="/" class="brand-mark">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+            <path
+              d="M3 18 L10 5 L14 5 L9 14 L21 14 L18 18 Z"
+              fill="var(--accent-live)"
+            />
+          </svg>
+          <span class="brand-name">APEXMIND</span>
+          <span class="brand-tag tabular-nums">CONSOLE</span>
+        </RouterLink>
+      </div>
+
+      <div class="bar-center">
+        <button
+          type="button"
+          class="cmd-trigger"
+          aria-label="Open command palette"
+          @click="uiStore.openCommandPalette()"
+        >
+          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+            <circle cx="7" cy="7" r="5" fill="none" stroke="currentColor" stroke-width="1.5" />
+            <path d="M11 11 L14.5 14.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+          </svg>
+          <span class="cmd-placeholder">Jump to job, thread, or command…</span>
+          <kbd class="cmd-kbd tabular-nums">⌘K</kbd>
+        </button>
+      </div>
+
+      <div class="bar-right">
+        <span
+          class="health-pill tabular-nums"
+          :class="healthMeta.cls"
+          role="status"
+          :aria-label="`System status: ${healthMeta.label}`"
+        >
+          <span class="hl-dot" aria-hidden="true" />
+          <span>{{ healthMeta.label }}</span>
+        </span>
+
+        <button
+          type="button"
+          class="mobile-toggle btn"
+          aria-label="Toggle inspector"
+          @click="uiStore.mobileInspectorOpen = !uiStore.mobileInspectorOpen"
+        >
+          Inspector
+        </button>
+
+        <button
+          type="button"
+          class="btn theme-toggle"
+          :aria-label="`Switch to ${uiStore.theme === 'dark' ? 'light' : 'dark'} theme`"
+          :aria-pressed="uiStore.theme === 'light'"
+          @click="uiStore.toggleTheme()"
+        >
+          <svg v-if="uiStore.theme === 'dark'" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+            <circle cx="8" cy="8" r="3.5" fill="none" stroke="currentColor" stroke-width="1.5" />
+            <path
+              d="M8 1.5V3M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M12.6 3.4l-1.1 1.1M4.5 11.5l-1.1 1.1"
+              stroke="currentColor"
+              stroke-width="1.4"
+              stroke-linecap="round"
+            />
+          </svg>
+          <svg v-else viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+            <path
+              d="M13.2 10.4A5.5 5.5 0 0 1 5.6 2.8a5.8 5.8 0 1 0 7.6 7.6Z"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.5"
+              stroke-linejoin="round"
+            />
+          </svg>
+          <span class="theme-text">{{ uiStore.theme === "dark" ? "Light" : "Dark" }}</span>
+        </button>
       </div>
     </header>
 
-    <main id="main-content" class="main-container">
+    <main id="main-content" class="console-main">
       <RouterView />
     </main>
+
+    <CommandPalette />
   </div>
 </template>
 
 <style scoped>
-.app-shell {
+.console-shell {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
@@ -74,10 +134,11 @@ const healthStatus = computed(() => {
   position: absolute;
   left: -9999px;
   top: 0;
-  background: var(--accent-primary);
-  color: #ffffff;
+  background: var(--accent-live);
+  color: var(--text-inverse);
   padding: var(--space-2) var(--space-4);
-  z-index: 100;
+  z-index: 120;
+  font-weight: 700;
 }
 
 .skip-link:focus {
@@ -85,18 +146,14 @@ const healthStatus = computed(() => {
   top: var(--space-3);
 }
 
-.pit-header {
+.top-bar {
   position: sticky;
   top: 0;
-  z-index: 40;
-  background: var(--bg-surface);
-  border-bottom: 2px solid var(--accent-primary);
-}
-
-.header-inner {
-  max-width: 1280px;
-  margin: 0 auto;
-  padding: var(--space-3) var(--space-4);
+  z-index: 50;
+  min-height: 56px;
+  padding: var(--space-2) var(--space-4);
+  background: var(--bg-surface-solid);
+  border-bottom: 1px solid var(--border-hairline);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -104,7 +161,14 @@ const healthStatus = computed(() => {
   gap: var(--space-3);
 }
 
-.brand-link {
+.bar-left,
+.bar-right {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.brand-mark {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
@@ -112,86 +176,117 @@ const healthStatus = computed(() => {
   text-decoration: none;
 }
 
-.brand-stripe {
-  width: 6px;
-  height: 24px;
-  background: var(--accent-primary);
-  border-radius: 2px;
-}
-
-.brand-title {
-  font-weight: 800;
+.brand-name {
+  font-weight: 700;
   letter-spacing: 0.08em;
-  font-size: var(--text-lg);
+  font-size: var(--text-base);
 }
 
-.brand-sub {
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
+.brand-tag {
+  font-size: var(--text-2xs);
   color: var(--text-muted);
   letter-spacing: 0.1em;
 }
 
-.header-actions {
+.bar-center {
+  flex: 1;
+  min-width: 180px;
+  max-width: 440px;
+}
+
+.cmd-trigger {
+  width: 100%;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-2);
+  padding: 0.35rem 0.65rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-canvas);
+  color: var(--text-muted);
+  font-family: var(--font-display);
+  font-size: var(--text-xs);
+  cursor: pointer;
 }
 
-.nav-link {
-  font-weight: 600;
-  font-size: var(--text-sm);
-  color: var(--text-secondary);
+.cmd-trigger:hover {
+  border-color: var(--border-luminous);
 }
 
-.nav-link.router-link-active {
-  color: var(--text-primary);
+.cmd-placeholder {
+  flex: 1;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cmd-kbd {
+  padding: 0.1rem 0.35rem;
+  border-radius: var(--radius-xs);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-hairline);
+  font-size: var(--text-2xs);
 }
 
 .health-pill {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  padding: 0.25rem 0.6rem;
-  border-radius: var(--radius-sm);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
+  padding: 0.22rem 0.55rem;
+  border-radius: var(--radius-xs);
+  font-size: var(--text-2xs);
   font-weight: 700;
   border: 1px solid currentColor;
 }
 
-.health-green {
-  color: var(--status-green);
-  background: var(--status-green-bg);
+.hl-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
 }
 
-.health-red {
-  color: var(--status-red);
-  background: var(--status-red-bg);
+.hl-green {
+  color: var(--sector-green);
+  background: var(--sector-green-bg);
 }
 
-.health-yellow {
-  color: var(--status-yellow);
-  background: var(--status-yellow-bg);
+.hl-red {
+  color: var(--sector-red);
+  background: var(--sector-red-bg);
 }
 
-.health-neutral {
-  color: var(--status-neutral);
-  background: var(--status-neutral-bg);
+.hl-yellow {
+  color: var(--sector-yellow);
+  background: var(--sector-yellow-bg);
 }
 
-.theme-btn {
-  min-height: 34px;
-  padding: 0.25rem 0.65rem;
-  font-size: var(--text-xs);
+.hl-neutral {
+  color: var(--sector-neutral);
+  background: var(--sector-neutral-bg);
 }
 
-.main-container {
-  width: 100%;
-  max-width: 1280px;
-  margin: 0 auto;
-  padding: var(--space-5) var(--space-4) var(--space-8);
+.mobile-toggle {
+  min-height: 32px;
+  padding: 0.2rem 0.55rem;
+}
+
+@media (min-width: 1024px) {
+  .mobile-toggle {
+    display: none;
+  }
+}
+
+.theme-toggle {
+  min-height: 32px;
+  padding: 0.2rem 0.55rem;
+}
+
+.console-main {
   flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
 }
 </style>

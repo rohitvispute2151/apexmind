@@ -142,6 +142,26 @@ export const ResearchResumeResponseSchema = z.object({
 
 export type ResearchResumeResponse = z.infer<typeof ResearchResumeResponseSchema>;
 
+export const GrandPrixOptionSchema = z.object({
+  session_key: z.number().int(),
+  meeting_key: z.number().int().nullable().optional(),
+  country_name: z.string().nullable().optional(),
+  location: z.string().nullable().optional(),
+  circuit_short_name: z.string().nullable().optional(),
+  value: z.string().min(1),
+  label: z.string().min(1),
+  date_start: z.string().nullable().optional(),
+});
+
+export type GrandPrixOption = z.infer<typeof GrandPrixOptionSchema>;
+
+export const SeasonRacesResponseSchema = z.object({
+  year: z.number().int(),
+  races: z.array(GrandPrixOptionSchema),
+});
+
+export type SeasonRacesResponse = z.infer<typeof SeasonRacesResponseSchema>;
+
 export const ThreadHistoryResponseSchema = z.object({
   thread_id: z.string(),
   conversation_id: z.string().uuid(),

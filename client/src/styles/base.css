@@ -10,14 +10,14 @@ body {
   padding: 0;
   background-color: var(--bg-canvas);
   color: var(--text-primary);
-  font-family: var(--font-sans);
+  font-family: var(--font-display);
   font-size: var(--text-base);
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
 }
 
 a {
-  color: var(--accent-secondary);
+  color: var(--accent-live);
   text-decoration: none;
 }
 
@@ -28,6 +28,47 @@ a:hover {
 :focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
+}
+
+/* Telemetry console scrollbars */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--scrollbar-track);
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: var(--scrollbar-thumb);
+  border-radius: 999px;
+  border: 2px solid var(--scrollbar-track);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--scrollbar-thumb-hover);
+}
+
+::-webkit-scrollbar-thumb:active {
+  background-color: var(--scrollbar-thumb-active);
+}
+
+::-webkit-scrollbar-corner {
+  background: var(--scrollbar-track);
+}
+
+::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+  }
 }
 
 .tabular-nums {
@@ -47,29 +88,31 @@ a:hover {
   border: 0;
 }
 
-.card {
+.hud-panel {
   background: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-lg);
-  padding: var(--space-5);
-  box-shadow: var(--shadow-card);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-md);
 }
 
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-4);
-  min-height: 40px;
-  border-radius: var(--radius-md);
+  gap: 0.45rem;
+  padding: 0.45rem 0.9rem;
+  min-height: 36px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--border-strong);
   background: var(--bg-elevated);
   color: var(--text-primary);
+  font-family: var(--font-display);
   font-weight: 600;
-  font-size: var(--text-sm);
+  font-size: var(--text-xs);
+  letter-spacing: 0.02em;
   cursor: pointer;
-  transition: background-color var(--motion-fast) var(--ease-telemetry),
+  transition:
+    transform var(--motion-fast) var(--ease-telemetry),
+    opacity var(--motion-fast) var(--ease-telemetry),
     border-color var(--motion-fast) var(--ease-telemetry);
 }
 
@@ -77,52 +120,56 @@ a:hover {
   border-color: var(--text-secondary);
 }
 
+.btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
 .btn:disabled {
-  opacity: 0.5;
+  opacity: 0.48;
   cursor: not-allowed;
 }
 
-.btn-primary {
-  background: var(--accent-primary);
-  border-color: var(--accent-primary);
-  color: #ffffff;
+.btn-live {
+  background: var(--accent-live);
+  border-color: var(--accent-live);
+  color: var(--text-inverse);
 }
 
-.btn-primary:hover:not(:disabled) {
-  background: var(--accent-primary-hover);
-  border-color: var(--accent-primary-hover);
+.btn-live:hover:not(:disabled) {
+  opacity: 0.9;
 }
 
 .btn-approve {
-  background: var(--status-green);
-  border-color: var(--status-green);
-  color: #0b0d12;
+  background: var(--sector-green);
+  border-color: var(--sector-green);
+  color: #06110b;
 }
 
 .btn-reject {
-  background: var(--status-red-bg);
-  border-color: var(--status-red);
-  color: var(--status-red);
+  background: var(--sector-red-bg);
+  border-color: var(--sector-red);
+  color: var(--sector-red);
 }
 
 .skeleton {
-  background: linear-gradient(
-    90deg,
-    var(--bg-elevated) 25%,
-    var(--border-subtle) 50%,
-    var(--bg-elevated) 75%
-  );
-  background-size: 200% 100%;
-  animation: skeleton-sweep 1.2s infinite linear;
-  border-radius: var(--radius-sm);
+  position: relative;
+  overflow: hidden;
+  background: var(--bg-elevated-solid);
+  border-radius: var(--radius-xs);
 }
 
-@keyframes skeleton-sweep {
-  from {
-    background-position: 200% 0;
-  }
+.skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.06), transparent);
+  transform: translateX(-100%);
+  animation: shimmer-slide 1.25s infinite var(--ease-telemetry);
+}
+
+@keyframes shimmer-slide {
   to {
-    background-position: -200% 0;
+    transform: translateX(100%);
   }
 }
 
@@ -130,8 +177,10 @@ a:hover {
   0%,
   100% {
     opacity: 1;
+    transform: scale(1);
   }
   50% {
-    opacity: 0.45;
+    opacity: 0.42;
+    transform: scale(0.86);
   }
 }

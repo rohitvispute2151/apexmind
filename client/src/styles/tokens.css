@@ -1,71 +1,68 @@
 /* ==========================================================================
-   ApexMind F1 Pit-Wall Design Tokens
-   Derived from FIA Live Timing Tower, Pirelli Compounds, and Race Control Flags.
+   ApexMind Mission Control Design Tokens
+   Direction: Telemetry Broadcast HUD (Carbon dark default + tested light theme)
    ========================================================================== */
 
 :root,
 [data-theme="dark"] {
   color-scheme: dark;
 
-  /* Surfaces (Carbon timing tower hierarchy) */
-  --bg-canvas: #0b0d12;
-  --bg-surface: #121620;
-  --bg-elevated: #191f2d;
-  --bg-row-alt: #151a26;
-  --bg-overlay: rgba(11, 13, 18, 0.85);
+  /* Carbon Surfaces & Layered Translucent Depth */
+  --bg-canvas: #080a0f;
+  --bg-surface: rgba(15, 19, 28, 0.88);
+  --bg-surface-solid: #0f131c;
+  --bg-elevated: rgba(24, 30, 44, 0.92);
+  --bg-elevated-solid: #181e2c;
+  --bg-row-alt: rgba(255, 255, 255, 0.02);
+  --bg-overlay: rgba(5, 7, 11, 0.82);
 
-  /* Borders */
-  --border-subtle: #242b3b;
-  --border-strong: #374157;
+  /* Razor-thin Hairline Borders & Luminous Lines */
+  --border-hairline: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.18);
+  --border-luminous: rgba(0, 240, 181, 0.42);
 
-  /* Typography */
-  --text-primary: #f4f6fa;
-  --text-secondary: #b1bacb;
-  --text-muted: #7b869c;
-  --text-inverse: #0b0d12;
+  /* Typography Ink */
+  --text-primary: #f1f5f9;
+  --text-secondary: #a8b3c7;
+  --text-muted: #6e7b93;
+  --text-inverse: #080a0f;
 
-  /* Brand & Broadcast Accent */
-  --accent-primary: #e10600;
-  --accent-primary-hover: #ff1e17;
-  --accent-secondary: #27f4d2;
+  /* Disciplined Live Accent (Telemetry Mint) */
+  --accent-live: #00f0b5;
+  --accent-live-bg: rgba(0, 240, 181, 0.12);
+  --accent-live-glow: 0 0 18px rgba(0, 240, 181, 0.22);
 
-  /* Race Control Flag & Lifecycle Semantic Colours */
-  --status-green: #00d26a;
-  --status-green-bg: rgba(0, 210, 106, 0.14);
-  --status-yellow: #ffd100;
-  --status-yellow-bg: rgba(255, 209, 0, 0.14);
-  --status-amber: #ff8700;
-  --status-amber-bg: rgba(255, 135, 0, 0.16);
-  --status-red: #ff3b30;
-  --status-red-bg: rgba(255, 59, 48, 0.16);
-  --status-neutral: #94a3b8;
-  --status-neutral-bg: rgba(148, 163, 184, 0.14);
+  /* FIA Sector & Race Control Status Semantics */
+  --sector-green: #00d964;
+  --sector-green-bg: rgba(0, 217, 100, 0.13);
+  --sector-purple: #b85cff;
+  --sector-purple-bg: rgba(184, 85, 255, 0.14);
+  --sector-yellow: #facc15;
+  --sector-yellow-bg: rgba(250, 204, 21, 0.14);
+  --sector-red: #ef4444;
+  --sector-red-bg: rgba(239, 68, 68, 0.15);
+  --sector-neutral: #8b97ad;
+  --sector-neutral-bg: rgba(139, 151, 173, 0.12);
 
   /* Pirelli Tyre Compound Tokens */
-  --tyre-soft: #e10600;
-  --tyre-medium: #ffd100;
-  --tyre-hard: #f4f5f7;
-  --tyre-inter: #43b02a;
-  --tyre-wet: #0082fa;
+  --tyre-soft: #ef4444;
+  --tyre-medium: #facc15;
+  --tyre-hard: #f1f5f9;
+  --tyre-inter: #22c55e;
+  --tyre-wet: #38bdf8;
 
-  /* Team Livery Colour Tokens (non-trademarked palette accents) */
-  --team-mclaren: #ff8000;
-  --team-ferrari: #e8002d;
-  --team-mercedes: #27f4d2;
-  --team-redbull: #3671c6;
-  --team-aston: #229971;
-
-  /* Type Scale */
-  --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
-  --font-mono: "JetBrains Mono", "Cascadia Code", ui-monospace, monospace;
+  /* Self-Hosted Type Pairing */
+  --font-display: "Space Grotesk", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --text-2xs: 0.6875rem;
   --text-xs: 0.75rem;
   --text-sm: 0.875rem;
-  --text-base: 1rem;
+  --text-base: 0.9375rem;
   --text-lg: 1.125rem;
   --text-xl: 1.375rem;
   --text-2xl: 1.75rem;
 
-  /* Spacing Scale */
+  /* Spacing & Layout */
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 0.75rem;
@@ -75,53 +72,66 @@
   --space-8: 2rem;
 
   /* Radii & Elevation */
-  --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 10px;
-  --shadow-card: 0 2px 10px rgba(0, 0, 0, 0.35);
-  --focus-ring: 0 0 0 2px #0b0d12, 0 0 0 4px #27f4d2;
+  --radius-xs: 3px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --shadow-panel: 0 8px 32px rgba(0, 0, 0, 0.45);
+  --focus-ring: 0 0 0 2px #080a0f, 0 0 0 4px #00f0b5;
+  --scrollbar-track: #080a0f;
+  --scrollbar-thumb: #222b3d;
+  --scrollbar-thumb-hover: rgba(0, 240, 181, 0.55);
+  --scrollbar-thumb-active: #00f0b5;
 
-  /* Motion Budget (strictly capped) */
+  /* Motion Budget (60fps transform & opacity only) */
   --motion-fast: 120ms;
   --motion-base: 200ms;
+  --motion-trace: 550ms;
   --ease-telemetry: cubic-bezier(0.2, 0, 0, 1);
 }
 
 [data-theme="light"] {
   color-scheme: light;
 
-  --bg-canvas: #f2f4f8;
-  --bg-surface: #ffffff;
-  --bg-elevated: #e8ecf3;
-  --bg-row-alt: #f8f9fc;
-  --bg-overlay: rgba(242, 244, 248, 0.9);
+  --bg-canvas: #f1f4f9;
+  --bg-surface: rgba(255, 255, 255, 0.94);
+  --bg-surface-solid: #ffffff;
+  --bg-elevated: #e7ecf4;
+  --bg-elevated-solid: #e7ecf4;
+  --bg-row-alt: rgba(15, 23, 42, 0.03);
+  --bg-overlay: rgba(15, 23, 42, 0.45);
 
-  --border-subtle: #d3dae6;
-  --border-strong: #a7b3c7;
+  --border-hairline: rgba(15, 23, 42, 0.11);
+  --border-strong: rgba(15, 23, 42, 0.24);
+  --border-luminous: rgba(0, 135, 103, 0.48);
 
-  --text-primary: #10141d;
-  --text-secondary: #394457;
-  --text-muted: #58657c;
+  --text-primary: #0f172a;
+  --text-secondary: #334155;
+  --text-muted: #526177;
   --text-inverse: #ffffff;
 
-  --accent-primary: #c80500;
-  --accent-primary-hover: #a50400;
-  --accent-secondary: #00796b;
+  --accent-live: #007a5e;
+  --accent-live-bg: rgba(0, 122, 94, 0.1);
+  --accent-live-glow: 0 0 12px rgba(0, 122, 94, 0.16);
 
-  --status-green: #007a3d;
-  --status-green-bg: rgba(0, 122, 61, 0.12);
-  --status-yellow: #8a6400;
-  --status-yellow-bg: rgba(255, 209, 0, 0.26);
-  --status-amber: #a84b00;
-  --status-amber-bg: rgba(255, 135, 0, 0.18);
-  --status-red: #b71c1c;
-  --status-red-bg: rgba(225, 6, 0, 0.12);
-  --status-neutral: #475569;
-  --status-neutral-bg: rgba(71, 85, 105, 0.12);
+  --sector-green: #007d3b;
+  --sector-green-bg: rgba(0, 125, 59, 0.11);
+  --sector-purple: #7e22ce;
+  --sector-purple-bg: rgba(126, 34, 206, 0.1);
+  --sector-yellow: #8f6300;
+  --sector-yellow-bg: rgba(250, 204, 21, 0.26);
+  --sector-red: #b91c1c;
+  --sector-red-bg: rgba(185, 28, 28, 0.1);
+  --sector-neutral: #475569;
+  --sector-neutral-bg: rgba(71, 85, 105, 0.1);
 
-  --tyre-hard: #475569;
-  --shadow-card: 0 2px 8px rgba(16, 20, 29, 0.08);
-  --focus-ring: 0 0 0 2px #ffffff, 0 0 0 4px #c80500;
+  --tyre-hard: #334155;
+  --shadow-panel: 0 4px 18px rgba(15, 23, 42, 0.08);
+  --focus-ring: 0 0 0 2px #ffffff, 0 0 0 4px #007a5e;
+  --scrollbar-track: #f1f4f9;
+  --scrollbar-thumb: #cbd5e1;
+  --scrollbar-thumb-hover: rgba(0, 122, 94, 0.55);
+  --scrollbar-thumb-active: #007a5e;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -130,6 +140,7 @@
   [data-theme="light"] {
     --motion-fast: 0ms;
     --motion-base: 0ms;
+    --motion-trace: 0ms;
   }
 
   *,

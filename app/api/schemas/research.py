@@ -80,6 +80,22 @@ class ThreadHistoryResponse(BaseModel):
     jobs: list[ResearchStatusResponse]
 
 
+class GrandPrixOption(BaseModel):
+    session_key: int
+    meeting_key: int | None = None
+    country_name: str | None = None
+    location: str | None = None
+    circuit_short_name: str | None = None
+    value: str
+    label: str
+    date_start: datetime | None = None
+
+
+class SeasonRacesResponse(BaseModel):
+    year: int
+    races: list[GrandPrixOption]
+
+
 class HealthResponse(BaseModel):
     status: str
     database: str

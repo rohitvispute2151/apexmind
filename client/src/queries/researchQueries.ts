@@ -10,6 +10,7 @@ import {
   fetchJobReport,
   fetchJobReportMarkdown,
   fetchJobStatus,
+  fetchSeasonRaces,
   fetchThreadHistory,
   resumeResearchJob,
   type ThreadHistoryParams,
@@ -45,6 +46,7 @@ export const queryKeys = {
     ["research", "report", jobId, "markdown"] as const,
   threadHistory: (threadId: string, params: ThreadHistoryParams) =>
     ["research", "thread", threadId, params] as const,
+  seasonRaces: (year: number) => ["research", "seasons", year, "races"] as const,
 };
 
 export function useHealthQuery() {
@@ -120,6 +122,20 @@ export function useThreadHistoryQuery(
       fetchThreadHistory(toValue(threadId), toValue(params), signal),
     enabled: computed(() => toValue(threadId).trim().length > 0),
     staleTime: 10_000,
+    retry: shouldRetryApiError,
+    retryDelay: retryDelayWithJitter,
+  });
+}
+
+export function useSeasonRacesQuery(year: MaybeRefOrGetter<number>) {
+  return useQuery({
+    queryKey: computed(() => queryKeys.seasonRaces(toValue(year))),
+    queryFn: ({ signal }) => fetchSeasonRaces(toValue(year), signal),
+    enabled: computed(() => {
+      const y = toValue(year);
+      return Number.isInteger(y) && y >= 2023 && y <= 2026;
+    }),
+    staleTime: 60_000 * 60,
     retry: shouldRetryApiError,
     retryDelay: retryDelayWithJitter,
   });

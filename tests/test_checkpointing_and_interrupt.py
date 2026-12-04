@@ -98,6 +98,7 @@ class TestCheckpointingAndInterrupt(unittest.IsolatedAsyncioTestCase):
                     "season": 2024,
                     "grand_prix": "Abu Dhabi",
                     "thread_id": "conversation-approve-1",
+                    "require_approval": True,
                 },
                 config=config,
             )
@@ -145,6 +146,32 @@ class TestCheckpointingAndInterrupt(unittest.IsolatedAsyncioTestCase):
             self.assertFalse(resumed["approval_decision"]["approved"])
             self.assertNotIn("retrieved_data", resumed)
             self.assertNotIn("final_report", resumed)
+        finally:
+            await llm.close()
+
+    async def test_auto_mode_skips_hitl_even_on_broad_plan(self) -> None:
+        llm = _make_broad_plan_llm()
+        saver = InMemorySaver()
+        try:
+            graph = build_research_graph(
+                llm_service=llm,
+                mcp_client_factory=_make_mcp_factory(),
+                checkpointer=saver,
+            )
+            config = get_thread_config("conversation-auto-1")
+            result = await graph.ainvoke(
+                {
+                    "query": "Broad analysis in auto mode",
+                    "season": 2024,
+                    "grand_prix": "Abu Dhabi",
+                    "thread_id": "conversation-auto-1",
+                    "require_approval": False,
+                },
+                config=config,
+            )
+            self.assertNotIn("__interrupt__", result)
+            self.assertTrue(result["approval_decision"]["auto_approved"])
+            self.assertIn("final_report", result)
         finally:
             await llm.close()
 

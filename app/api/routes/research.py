@@ -1,7 +1,7 @@
 from typing import Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Body, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Body, Depends, HTTPException, Path, Query, status
 from fastapi.responses import PlainTextResponse
 
 from app.api.dependencies import get_research_service
@@ -12,9 +12,11 @@ from app.api.schemas.research import (
     ResearchResumeRequest,
     ResearchResumeResponse,
     ResearchStatusResponse,
+    SeasonRacesResponse,
     ThreadHistoryResponse,
 )
 from app.services.research_service import (
+    ExternalDataError,
     JobNotFoundError,
     JobNotResumableError,
     ReportNotFoundError,
@@ -64,21 +66,40 @@ async def create_research_job(
 
 
 @research.get(
+    "/seasons/{year}/races",
+    response_model=SeasonRacesResponse,
+    status_code=status.HTTP_200_OK,
+)
+async def get_season_races(
+    year: int = Path(..., ge=2023, le=2026),
+    service: ResearchService = Depends(get_research_service),
+) -> SeasonRacesResponse:
+    try:
+        return await service.get_season_races(year)
+    except ExternalDataError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc)
+        ) from exc
+
+
+@research.get(
     "/threads/{thread_id}/history",
     response_model=ThreadHistoryResponse,
     status_code=status.HTTP_200_OK,
 )
 async def get_thread_history(
     thread_id: str,
-    job_status: Literal[
-        "queued",
-        "running",
-        "waiting_for_approval",
-        "completed",
-        "failed",
-        "cancelled",
-    ]
-    | None = Query(default=None, alias="status"),
+    job_status: (
+        Literal[
+            "queued",
+            "running",
+            "waiting_for_approval",
+            "completed",
+            "failed",
+            "cancelled",
+        ]
+        | None
+    ) = Query(default=None, alias="status"),
     limit: int = Query(default=20, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
     service: ResearchService = Depends(get_research_service),

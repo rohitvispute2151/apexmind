@@ -12,12 +12,16 @@ export default defineConfig({
   },
   projects: [
     {
-      name: "desktop",
-      use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 800 } },
+      name: "mobile-390",
+      use: { ...devices["Pixel 7"], viewport: { width: 390, height: 844 } },
     },
     {
-      name: "mobile",
-      use: { ...devices["Pixel 7"], viewport: { width: 375, height: 812 } },
+      name: "tablet-768",
+      use: { ...devices["Desktop Chrome"], viewport: { width: 768, height: 1024 } },
+    },
+    {
+      name: "desktop-1440",
+      use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } },
     },
   ],
   webServer: {

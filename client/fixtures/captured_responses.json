@@ -801,5 +801,253 @@
       "created_at": "2026-12-04T06:22:19.296331Z",
       "updated_at": "2026-12-04T06:22:21.393339Z"
     }
+  },
+  "season_races_2024_200": {
+    "status": 200,
+    "body": {
+      "year": 2024,
+      "races": [
+        {
+          "session_key": 9472,
+          "meeting_key": 1229,
+          "country_name": "Bahrain",
+          "location": "Sakhir",
+          "circuit_short_name": "Sakhir",
+          "value": "Bahrain",
+          "label": "Bahrain \u2014 Sakhir",
+          "date_start": "2024-03-02T15:00:00Z"
+        },
+        {
+          "session_key": 9480,
+          "meeting_key": 1230,
+          "country_name": "Saudi Arabia",
+          "location": "Jeddah",
+          "circuit_short_name": "Jeddah",
+          "value": "Saudi Arabia",
+          "label": "Saudi Arabia \u2014 Jeddah",
+          "date_start": "2024-03-09T17:00:00Z"
+        },
+        {
+          "session_key": 9488,
+          "meeting_key": 1231,
+          "country_name": "Australia",
+          "location": "Melbourne",
+          "circuit_short_name": "Melbourne",
+          "value": "Australia",
+          "label": "Australia \u2014 Melbourne",
+          "date_start": "2024-03-24T04:00:00Z"
+        },
+        {
+          "session_key": 9496,
+          "meeting_key": 1232,
+          "country_name": "Japan",
+          "location": "Suzuka",
+          "circuit_short_name": "Suzuka",
+          "value": "Japan",
+          "label": "Japan \u2014 Suzuka",
+          "date_start": "2024-04-07T05:00:00Z"
+        },
+        {
+          "session_key": 9673,
+          "meeting_key": 1233,
+          "country_name": "China",
+          "location": "Shanghai",
+          "circuit_short_name": "Shanghai",
+          "value": "China",
+          "label": "China \u2014 Shanghai",
+          "date_start": "2024-04-21T07:00:00Z"
+        },
+        {
+          "session_key": 9507,
+          "meeting_key": 1234,
+          "country_name": "United States",
+          "location": "Miami",
+          "circuit_short_name": "Miami",
+          "value": "United States",
+          "label": "United States \u2014 Miami",
+          "date_start": "2024-05-05T20:00:00Z"
+        },
+        {
+          "session_key": 9515,
+          "meeting_key": 1235,
+          "country_name": "Italy",
+          "location": "Imola",
+          "circuit_short_name": "Imola",
+          "value": "Italy",
+          "label": "Italy \u2014 Imola",
+          "date_start": "2024-05-19T13:00:00Z"
+        },
+        {
+          "session_key": 9523,
+          "meeting_key": 1236,
+          "country_name": "Monaco",
+          "location": "Monaco",
+          "circuit_short_name": "Monte Carlo",
+          "value": "Monaco",
+          "label": "Monaco \u2014 Monte Carlo",
+          "date_start": "2024-05-26T13:00:00Z"
+        },
+        {
+          "session_key": 9531,
+          "meeting_key": 1237,
+          "country_name": "Canada",
+          "location": "Montr\u00e9al",
+          "circuit_short_name": "Montreal",
+          "value": "Canada",
+          "label": "Canada \u2014 Montreal",
+          "date_start": "2024-06-09T18:00:00Z"
+        },
+        {
+          "session_key": 9539,
+          "meeting_key": 1238,
+          "country_name": "Spain",
+          "location": "Barcelona",
+          "circuit_short_name": "Catalunya",
+          "value": "Spain",
+          "label": "Spain \u2014 Catalunya",
+          "date_start": "2024-06-23T13:00:00Z"
+        },
+        {
+          "session_key": 9550,
+          "meeting_key": 1239,
+          "country_name": "Austria",
+          "location": "Spielberg",
+          "circuit_short_name": "Spielberg",
+          "value": "Austria",
+          "label": "Austria \u2014 Spielberg",
+          "date_start": "2024-06-30T13:00:00Z"
+        },
+        {
+          "session_key": 9558,
+          "meeting_key": 1240,
+          "country_name": "United Kingdom",
+          "location": "Silverstone",
+          "circuit_short_name": "Silverstone",
+          "value": "United Kingdom",
+          "label": "United Kingdom \u2014 Silverstone",
+          "date_start": "2024-07-07T14:00:00Z"
+        },
+        {
+          "session_key": 9566,
+          "meeting_key": 1241,
+          "country_name": "Hungary",
+          "location": "Budapest",
+          "circuit_short_name": "Hungaroring",
+          "value": "Hungary",
+          "label": "Hungary \u2014 Hungaroring",
+          "date_start": "2024-07-21T13:00:00Z"
+        },
+        {
+          "session_key": 9574,
+          "meeting_key": 1242,
+          "country_name": "Belgium",
+          "location": "Spa-Francorchamps",
+          "circuit_short_name": "Spa-Francorchamps",
+          "value": "Belgium",
+          "label": "Belgium \u2014 Spa-Francorchamps",
+          "date_start": "2024-07-28T13:00:00Z"
+        },
+        {
+          "session_key": 9582,
+          "meeting_key": 1243,
+          "country_name": "Netherlands",
+          "location": "Zandvoort",
+          "circuit_short_name": "Zandvoort",
+          "value": "Netherlands",
+          "label": "Netherlands \u2014 Zandvoort",
+          "date_start": "2024-08-25T13:00:00Z"
+        },
+        {
+          "session_key": 9590,
+          "meeting_key": 1244,
+          "country_name": "Italy",
+          "location": "Monza",
+          "circuit_short_name": "Monza",
+          "value": "Italy",
+          "label": "Italy \u2014 Monza",
+          "date_start": "2024-09-01T13:00:00Z"
+        },
+        {
+          "session_key": 9598,
+          "meeting_key": 1245,
+          "country_name": "Azerbaijan",
+          "location": "Baku",
+          "circuit_short_name": "Baku",
+          "value": "Azerbaijan",
+          "label": "Azerbaijan \u2014 Baku",
+          "date_start": "2024-09-15T11:00:00Z"
+        },
+        {
+          "session_key": 9606,
+          "meeting_key": 1246,
+          "country_name": "Singapore",
+          "location": "Marina Bay",
+          "circuit_short_name": "Singapore",
+          "value": "Singapore",
+          "label": "Singapore",
+          "date_start": "2024-09-22T12:00:00Z"
+        },
+        {
+          "session_key": 9617,
+          "meeting_key": 1247,
+          "country_name": "United States",
+          "location": "Austin",
+          "circuit_short_name": "Austin",
+          "value": "United States",
+          "label": "United States \u2014 Austin",
+          "date_start": "2024-10-20T19:00:00Z"
+        },
+        {
+          "session_key": 9625,
+          "meeting_key": 1248,
+          "country_name": "Mexico",
+          "location": "Mexico City",
+          "circuit_short_name": "Mexico City",
+          "value": "Mexico",
+          "label": "Mexico \u2014 Mexico City",
+          "date_start": "2024-10-27T20:00:00Z"
+        },
+        {
+          "session_key": 9636,
+          "meeting_key": 1249,
+          "country_name": "Brazil",
+          "location": "S\u00e3o Paulo",
+          "circuit_short_name": "Interlagos",
+          "value": "Brazil",
+          "label": "Brazil \u2014 Interlagos",
+          "date_start": "2024-11-03T15:30:00Z"
+        },
+        {
+          "session_key": 9644,
+          "meeting_key": 1250,
+          "country_name": "United States",
+          "location": "Las Vegas",
+          "circuit_short_name": "Las Vegas",
+          "value": "United States",
+          "label": "United States \u2014 Las Vegas",
+          "date_start": "2024-11-24T06:00:00Z"
+        },
+        {
+          "session_key": 9655,
+          "meeting_key": 1251,
+          "country_name": "Qatar",
+          "location": "Lusail",
+          "circuit_short_name": "Lusail",
+          "value": "Qatar",
+          "label": "Qatar \u2014 Lusail",
+          "date_start": "2024-12-01T16:00:00Z"
+        },
+        {
+          "session_key": 9662,
+          "meeting_key": 1252,
+          "country_name": "United Arab Emirates",
+          "location": "Yas Island",
+          "circuit_short_name": "Yas Marina Circuit",
+          "value": "United Arab Emirates",
+          "label": "United Arab Emirates \u2014 Yas Marina Circuit",
+          "date_start": "2024-12-08T13:00:00Z"
+        }
+      ]
+    }
   }
 }

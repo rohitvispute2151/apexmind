@@ -1,18 +1,21 @@
 # Keyboard-Only & Accessibility Walkthrough Checklist
 
-Verify every screen using **Tab**, **Shift+Tab**, **Enter**, **Space**, and **Arrow** keys only (no mouse):
+Verify every flow using **Tab**, **Shift+Tab**, **Enter**, **Space**, **Escape**, and **Arrow** keys only:
 
-1. **Skip Link & Global Header**
-   - Press `Tab` on initial load: `Skip to main content` link becomes visible and jumps focus to `#main-content`.
-   - `Tab` reaches `Race Control` link and the Theme toggle (`aria-pressed` updates between `"true"` / `"false"`).
-2. **Dispatch Screen (`/`)**
-   - `Tab` cycles cleanly through `Research Question`, `Season`, `Grand Prix`, `Conversation Thread ID`, `Require pit-wall approval` checkbox, `Dispatch to Queue` submit button, and the Lookup forms.
-   - Submitting `< 3` chars triggers `role="alert"` error message without trapping focus.
-3. **Job Telemetry & Approval Gate (`/jobs/:jobId`)**
-   - Breadcrumb links (`← Race Control`, `Thread History`) are focusable with visible `:focus-visible` ring.
-   - When `waiting_for_approval`, `Reviewer Note`, `Approve & Resume`, and `Reject Pass` buttons are reachable and operable via `Enter`/`Space`.
-4. **Strategy & Evidence Dossier (`/jobs/:jobId/report`)**
-   - `View Raw Markdown` toggle updates view cleanly.
-   - Evidence search input, analyst `<select>`, and the virtualized evidence table container (`tabindex="0"`, `role="region"`) scroll via `ArrowUp`/`ArrowDown`/`PageDown`.
-5. **Thread History (`/threads/:threadId`)**
-   - Status `<select>` filter, job `Telemetry`/`Report` links, and `Previous`/`Next` pagination buttons are keyboard-operable with clear disabled states.
+1. **Top Bar & Global Command Palette (`Cmd/Ctrl + K`)**
+   - `Tab` hits `Skip to mission stage` -> jumps straight to `#main-content`.
+   - Press `Cmd+K` (macOS) or `Ctrl+K` (Windows/Linux): focus moves automatically into `#cmd-palette-input`.
+   - Paste a Job UUID and press `Enter` -> navigates to `/jobs/:jobId`. Press `Escape` -> closes palette.
+   - Theme toggle updates `aria-pressed` cleanly.
+2. **Hero Composer (`#composer-prompt`)**
+   - Season chip (`SEASON 2024`), GP chip (`GP Abu Dhabi`), and `PIT-WALL GATE` toggle are keyboard-operable (`Enter`/`Space`).
+   - `Cmd/Ctrl + Enter` dispatches the research prompt.
+3. **Pit Wall Decision Interrupt (`PitWallApprovalGate.vue`)**
+   - On entering `waiting_for_approval`, focus moves directly to `#pitwall-decision-heading` (`tabindex="-1"`).
+   - `Approve & Retrieve`, `Edit Scope`, and `Reject` are reachable via `Tab` and triggered via `Enter`/`Space`.
+4. **Answer Dossier & Virtualized Inspector**
+   - Inline source citation chips (`openf1:/pit`) filter and open the Inspector `Sources` tab (and open the mobile Bottom Sheet on `< 1024px`).
+   - Virtualized evidence list (`tabindex="0"`, `role="region"`) scrolls via `ArrowUp`/`ArrowDown`/`PageDown`.
+5. **Thread Rail & Timing Tower**
+   - On `< 1024px`, `Threads` toggle opens the slide-over Thread Rail; `×` closes it.
+   - Status filter `<select>` and `Previous`/`Next` pagination buttons are keyboard-operable.

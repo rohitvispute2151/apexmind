@@ -6,17 +6,20 @@ from uuid import UUID, uuid4
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.schemas.research import (
+    GrandPrixOption,
     ResearchCreateResponse,
     ResearchReportResponse,
     ResearchRequest,
     ResearchResumeRequest,
     ResearchResumeResponse,
     ResearchStatusResponse,
+    SeasonRacesResponse,
     ThreadHistoryResponse,
 )
 from app.core.logging import get_logger
 from app.db.models import ResearchJob
 from app.repositories.research_repository import ResearchRepository
+from app.services.openf1 import OpenF1Error, OpenF1Service
 from app.services.research_runner import ResearchRunner
 
 logger = get_logger(__name__)
@@ -46,6 +49,10 @@ class ReportNotFoundError(ResearchServiceError):
 
 class JobNotResumableError(ResearchServiceError):
     """Raised when resume is called on a job whose status cannot be resumed."""
+
+
+class ExternalDataError(ResearchServiceError):
+    """Raised when retrieving race metadata from OpenF1 fails."""
 
 
 class ResearchService:
@@ -102,7 +109,6 @@ class ResearchService:
     async def create_research_job(
         self, request: ResearchRequest
     ) -> ResearchCreateResponse:
-        print("request.idempotency_key", request.idempotency_key)
         if request.idempotency_key:
             existing = await self._repo.get_job_by_idempotency_key(
                 request.idempotency_key
@@ -251,3 +257,56 @@ class ResearchService:
             offset=offset,
             jobs=[self.to_status_response(job) for job in jobs],
         )
+
+    async def get_season_races(
+        self,
+        year: int,
+        *,
+        openf1_service: OpenF1Service | None = None,
+    ) -> SeasonRacesResponse:
+        """Fetch available Grand Prix Race sessions for a season from OpenF1."""
+        try:
+            if openf1_service is not None:
+                sessions = await openf1_service.get_season_races(year)
+            else:
+                async with OpenF1Service() as service:
+                    sessions = await service.get_season_races(year)
+        except OpenF1Error as exc:
+            raise ExternalDataError(
+                f"Failed to retrieve Grand Prix list for {year}: {exc}"
+            ) from exc
+
+        seen_keys: set[str] = set()
+        options: list[GrandPrixOption] = []
+        for s in sessions:
+            value = s.country_name or s.location or s.circuit_short_name
+            if not value:
+                continue
+            dedupe_key = (
+                str(s.meeting_key) if s.meeting_key is not None else value.lower()
+            )
+            if dedupe_key in seen_keys:
+                continue
+            seen_keys.add(dedupe_key)
+
+            circuit = s.circuit_short_name or s.location
+            label = (
+                f"{s.country_name} — {circuit}"
+                if s.country_name
+                and circuit
+                and circuit.lower() != s.country_name.lower()
+                else value
+            )
+            options.append(
+                GrandPrixOption(
+                    session_key=s.session_key,
+                    meeting_key=s.meeting_key,
+                    country_name=s.country_name,
+                    location=s.location,
+                    circuit_short_name=s.circuit_short_name,
+                    value=value,
+                    label=label,
+                    date_start=s.date_start,
+                )
+            )
+        return SeasonRacesResponse(year=year, races=options)

@@ -38,6 +38,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/research/seasons/{year}/races": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Season Races */
+        get: operations["get_season_races_api_v1_research_seasons__year__races_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/research/threads/{thread_id}/history": {
         parameters: {
             query?: never;
@@ -127,6 +144,25 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** GrandPrixOption */
+        GrandPrixOption: {
+            /** Session Key */
+            session_key: number;
+            /** Meeting Key */
+            meeting_key?: number | null;
+            /** Country Name */
+            country_name?: string | null;
+            /** Location */
+            location?: string | null;
+            /** Circuit Short Name */
+            circuit_short_name?: string | null;
+            /** Value */
+            value: string;
+            /** Label */
+            label: string;
+            /** Date Start */
+            date_start?: string | null;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -288,6 +324,13 @@ export interface components {
              */
             updated_at: string;
         };
+        /** SeasonRacesResponse */
+        SeasonRacesResponse: {
+            /** Year */
+            year: number;
+            /** Races */
+            races: components["schemas"]["GrandPrixOption"][];
+        };
         /** ThreadHistoryResponse */
         ThreadHistoryResponse: {
             /** Thread Id */
@@ -381,6 +424,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ResearchCreateResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_season_races_api_v1_research_seasons__year__races_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                year: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeasonRacesResponse"];
                 };
             };
             /** @description Validation Error */

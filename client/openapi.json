@@ -89,6 +89,50 @@
         }
       }
     },
+    "/api/v1/research/seasons/{year}/races": {
+      "get": {
+        "tags": [
+          "research"
+        ],
+        "summary": "Get Season Races",
+        "operationId": "get_season_races_api_v1_research_seasons__year__races_get",
+        "parameters": [
+          {
+            "name": "year",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 2026,
+              "minimum": 2023,
+              "title": "Year"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeasonRacesResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/research/threads/{thread_id}/history": {
       "get": {
         "tags": [
@@ -340,6 +384,85 @@
   },
   "components": {
     "schemas": {
+      "GrandPrixOption": {
+        "properties": {
+          "session_key": {
+            "type": "integer",
+            "title": "Session Key"
+          },
+          "meeting_key": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meeting Key"
+          },
+          "country_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Country Name"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
+          "circuit_short_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Circuit Short Name"
+          },
+          "value": {
+            "type": "string",
+            "title": "Value"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "date_start": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date Start"
+          }
+        },
+        "type": "object",
+        "required": [
+          "session_key",
+          "value",
+          "label"
+        ],
+        "title": "GrandPrixOption"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -758,6 +881,27 @@
           "updated_at"
         ],
         "title": "ResearchStatusResponse"
+      },
+      "SeasonRacesResponse": {
+        "properties": {
+          "year": {
+            "type": "integer",
+            "title": "Year"
+          },
+          "races": {
+            "items": {
+              "$ref": "#/components/schemas/GrandPrixOption"
+            },
+            "type": "array",
+            "title": "Races"
+          }
+        },
+        "type": "object",
+        "required": [
+          "year",
+          "races"
+        ],
+        "title": "SeasonRacesResponse"
       },
       "ThreadHistoryResponse": {
         "properties": {

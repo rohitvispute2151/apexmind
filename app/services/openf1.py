@@ -140,6 +140,17 @@ class OpenF1Service:
         )
         return any(isinstance(val, str) and needle in val.lower() for val in candidates)
 
+    async def get_season_races(self, year: int) -> list[RaceSession]:
+        """Fetch all non-cancelled Race sessions for a given F1 season year."""
+        rows = await self._get(
+            "/sessions",
+            params={"year": year, "session_name": "Race"},
+        )
+        sessions = self._normalize_list(rows, RaceSession)
+        active = [s for s in sessions if not s.is_cancelled]
+        active.sort(key=lambda s: s.date_start.isoformat() if s.date_start else "")
+        return active
+
     async def find_race_session(self, year: int, grand_prix: str) -> RaceSession:
         """Resolve a year + Grand Prix name to a normalized RaceSession via meeting/session lookup."""
         meetings = await self._get("/meetings", params={"year": year})

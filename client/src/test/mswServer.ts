@@ -66,6 +66,22 @@ export const defaultHandlers = [
     }
     return HttpResponse.json(captured.thread_history_404.body, { status: 404 });
   }),
+  http.get(`${BASE}/api/v1/research/seasons/:year/races`, ({ params }) => {
+    const yr = Number(params.year);
+    if (yr === 2024) {
+      return HttpResponse.json(captured.season_races_2024_200.body, { status: 200 });
+    }
+    if (Number.isInteger(yr) && yr >= 2023 && yr <= 2026) {
+      return HttpResponse.json(
+        {
+          year: yr,
+          races: captured.season_races_2024_200.body.races.slice(0, 3),
+        },
+        { status: 200 }
+      );
+    }
+    return HttpResponse.json({ detail: "Invalid season" }, { status: 422 });
+  }),
 ];
 
 export const server = setupServer(...defaultHandlers);

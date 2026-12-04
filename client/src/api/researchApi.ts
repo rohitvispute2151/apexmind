@@ -14,6 +14,7 @@ import {
   ResearchResumeRequestSchema,
   ResearchResumeResponseSchema,
   ResearchStatusResponseSchema,
+  SeasonRacesResponseSchema,
   ThreadHistoryResponseSchema,
   type HealthResponse,
   type JobStatus,
@@ -23,6 +24,7 @@ import {
   type ResearchResumeRequest,
   type ResearchResumeResponse,
   type ResearchStatusResponse,
+  type SeasonRacesResponse,
   type ThreadHistoryResponse,
 } from "@/api/schemas";
 
@@ -201,5 +203,30 @@ export async function fetchThreadHistory(
     ThreadHistoryResponseSchema,
     data,
     "GET /api/v1/research/threads/{thread_id}/history"
+  );
+}
+
+export async function fetchSeasonRaces(
+  year: number,
+  signal?: AbortSignal
+): Promise<SeasonRacesResponse> {
+  const { data, error, response } = await apiFetchClient.GET(
+    "/api/v1/research/seasons/{year}/races",
+    {
+      params: { path: { year } },
+      signal: safeSignal(signal),
+    }
+  );
+  if (error || !response.ok) {
+    throw new ApiClientError(
+      response.status,
+      extractErrorMessage(error, response.status),
+      error
+    );
+  }
+  return validateWithZod(
+    SeasonRacesResponseSchema,
+    data,
+    "GET /api/v1/research/seasons/{year}/races"
   );
 }

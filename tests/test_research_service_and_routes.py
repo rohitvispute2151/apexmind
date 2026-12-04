@@ -13,7 +13,9 @@ from app.api.schemas.research import (
     ResearchRequest,
     ResearchResumeRequest,
 )
+from app.services.openf1 import OpenF1Service
 from app.services.research_service import (
+    ExternalDataError,
     JobNotFoundError,
     JobNotResumableError,
     ReportNotReadyError,
@@ -134,6 +136,45 @@ class TestResearchServiceAndCelery(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(ThreadNotFoundError):
             await service.get_thread_history("missing-thread")
 
+    async def test_get_season_races_filters_cancelled_and_dedupes(self) -> None:
+        import httpx
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(
+                200,
+                json=[
+                    {
+                        "session_key": 9140,
+                        "meeting_key": 1216,
+                        "country_name": "Belgium",
+                        "location": "Spa-Francorchamps",
+                        "circuit_short_name": "Spa-Francorchamps",
+                        "is_cancelled": False,
+                        "date_start": "2023-07-30T13:00:00+00:00",
+                    },
+                    {
+                        "session_key": 9999,
+                        "meeting_key": 1200,
+                        "country_name": "Italy",
+                        "location": "Imola",
+                        "circuit_short_name": "Imola",
+                        "is_cancelled": True,
+                        "date_start": "2023-05-21T13:00:00+00:00",
+                    },
+                ],
+            )
+
+        openf1 = OpenF1Service(client=httpx.AsyncClient(transport=httpx.MockTransport(handler)))
+        service = ResearchService(MagicMock(), repository=MagicMock())
+        try:
+            res = await service.get_season_races(2023, openf1_service=openf1)
+            self.assertEqual(res.year, 2023)
+            self.assertEqual(len(res.races), 1)
+            self.assertEqual(res.races[0].value, "Belgium")
+            self.assertEqual(res.races[0].label, "Belgium — Spa-Francorchamps")
+        finally:
+            await openf1._client.aclose()
+
     def test_celery_app_redis_config_and_enqueue_helpers(self) -> None:
         self.assertTrue(str(celery_app.conf.broker_url).startswith("redis://"))
         self.assertTrue(str(celery_app.conf.result_backend).startswith("redis://"))
@@ -219,6 +260,22 @@ class TestDecoupledAPIRoutes(unittest.TestCase):
         self.assertEqual(
             self.client.get("/api/v1/research/threads/missing/history").status_code,
             404,
+        )
+
+        self.mock_service.get_season_races = AsyncMock(
+            return_value={"year": 2024, "races": []}
+        )
+        self.assertEqual(
+            self.client.get("/api/v1/research/seasons/2024/races").status_code, 200
+        )
+        self.assertEqual(
+            self.client.get("/api/v1/research/seasons/1990/races").status_code, 422
+        )
+        self.mock_service.get_season_races = AsyncMock(
+            side_effect=ExternalDataError("upstream failed")
+        )
+        self.assertEqual(
+            self.client.get("/api/v1/research/seasons/2024/races").status_code, 502
         )
 
 

@@ -33,7 +33,20 @@ const meta = computed<CompoundMeta>(() => {
 
 <template>
   <span class="tyre-pill" :class="meta.cls" :aria-label="`Tyre compound: ${meta.label}`">
-    <span class="tyre-ring" aria-hidden="true">{{ meta.code }}</span>
+    <svg class="tyre-svg" viewBox="0 0 18 18" width="16" height="16" aria-hidden="true">
+      <circle cx="9" cy="9" r="7" fill="none" stroke="currentColor" stroke-width="2.2" />
+      <text
+        x="9"
+        y="12"
+        text-anchor="middle"
+        fill="currentColor"
+        font-size="8.5"
+        font-weight="700"
+        font-family="JetBrains Mono, monospace"
+      >
+        {{ meta.code }}
+      </text>
+    </svg>
     <span class="tyre-name">{{ meta.label }}</span>
   </span>
 </template>
@@ -43,25 +56,18 @@ const meta = computed<CompoundMeta>(() => {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  padding: 0.15rem 0.5rem;
+  padding: 0.14rem 0.5rem;
   border-radius: 999px;
   border: 1px solid var(--border-strong);
   background: var(--bg-elevated);
   font-family: var(--font-mono);
-  font-size: var(--text-xs);
+  font-size: var(--text-2xs);
   font-weight: 700;
+  color: var(--tyre-color, var(--text-secondary));
 }
 
-.tyre-ring {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 1.25rem;
-  height: 1.25rem;
-  border-radius: 50%;
-  border: 2px solid var(--tyre-color, var(--text-secondary));
-  color: var(--tyre-color, var(--text-secondary));
-  font-size: 0.6875rem;
+.tyre-name {
+  color: var(--text-primary);
 }
 
 .tyre-soft {

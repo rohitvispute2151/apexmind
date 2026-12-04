@@ -15,11 +15,21 @@ class RaceSession(_OpenF1BaseModel):
     session_name: str = "Race"
     session_type: str | None = None
     year: int | None = None
+    country_key: int | None = None
+    country_code: str | None = None
     country_name: str | None = None
     location: str | None = None
+    circuit_key: int | None = None
     circuit_short_name: str | None = None
+    gmt_offset: str | None = None
+    is_cancelled: bool = False
     date_start: datetime | None = None
     date_end: datetime | None = None
+
+    @field_validator("is_cancelled", mode="before")
+    @classmethod
+    def _cancelled_default(cls, value: Any) -> bool:
+        return bool(value) if value is not None else False
 
 
 class DriverInfo(_OpenF1BaseModel):

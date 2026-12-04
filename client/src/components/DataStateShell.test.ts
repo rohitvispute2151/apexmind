@@ -4,12 +4,13 @@ import DataStateShell from "./DataStateShell.vue";
 import StatusBadge from "./StatusBadge.vue";
 import TyreBadge from "./TyreBadge.vue";
 
-describe("Core F1 UI Components", () => {
-  it("renders all five DataStateShell states", async () => {
+describe("Mission Control Core UI Components", () => {
+  it("renders all five DataStateShell states with shaped skeletons", async () => {
     const loading = mount(DataStateShell, {
       props: { isLoading: true, isError: false },
     });
     expect(loading.find(".loading-state").exists()).toBe(true);
+    expect(loading.findAll(".sk-sector")).toHaveLength(6);
 
     const errored = mount(DataStateShell, {
       props: {
@@ -41,20 +42,21 @@ describe("Core F1 UI Components", () => {
       },
       slots: { default: "<p>Live Content</p>" },
     });
-    expect(stale.find(".stale-bar").text()).toContain("STALE DATA");
+    expect(stale.find(".stale-bar").text()).toContain("STALE TELEMETRY");
     expect(stale.text()).toContain("Live Content");
   });
 
-  it("pairs colour with text labels and glyphs on StatusBadge and TyreBadge", () => {
+  it("renders SVG icons paired with labels on StatusBadge and TyreBadge", () => {
     const status = mount(StatusBadge, {
       props: { status: "waiting_for_approval" },
     });
-    expect(status.text()).toContain("◆");
-    expect(status.text()).toContain("APPROVAL");
+    expect(status.find("svg").exists()).toBe(true);
+    expect(status.text()).toContain("PIT WALL GATE");
 
     const tyre = mount(TyreBadge, {
       props: { compound: "MEDIUM" },
     });
+    expect(tyre.find("svg").exists()).toBe(true);
     expect(tyre.text()).toContain("M");
     expect(tyre.text()).toContain("MEDIUM");
   });

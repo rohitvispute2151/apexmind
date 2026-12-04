@@ -73,9 +73,9 @@ def is_broad_research_pass(plan: ValidatedResearchPlan) -> bool:
 
 
 async def approval_gate_node(state: ResearchGraphState) -> dict[str, Any]:
-    """Pause with a LangGraph interrupt before a broad external research pass."""
+    """Pause with a LangGraph interrupt only when PIT-WALL GATE (require_approval) is ON."""
     plan = ValidatedResearchPlan.model_validate(state["plan"])
-    needs_approval = bool(state.get("require_approval")) or is_broad_research_pass(plan)
+    needs_approval = bool(state.get("require_approval"))
 
     if not needs_approval:
         return {"approval_decision": {"approved": True, "auto_approved": True}}
