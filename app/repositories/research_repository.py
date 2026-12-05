@@ -177,6 +177,38 @@ class ResearchRepository:
         )
         return list(result.all()), total
 
+    async def list_completed_thread_turns(
+        self,
+        thread_id: str,
+        *,
+        exclude_job_id: UUID | None = None,
+        limit: int = 5,
+    ) -> list[tuple[ResearchJob, ResearchReport | None]]:
+        """Return prior completed jobs and their reports on a thread, oldest-to-newest."""
+        filters = [
+            ResearchJob.thread_id == thread_id,
+            ResearchJob.status == "completed",
+        ]
+        if exclude_job_id is not None:
+            filters.append(ResearchJob.id != exclude_job_id)
+
+        jobs_result = await self._session.scalars(
+            select(ResearchJob)
+            .where(*filters)
+            .order_by(ResearchJob.created_at.desc())
+            .limit(limit)
+        )
+        jobs = list(reversed(list(jobs_result.all())))
+        if not jobs:
+            return []
+
+        job_ids = [j.id for j in jobs]
+        reports_result = await self._session.scalars(
+            select(ResearchReport).where(ResearchReport.job_id.in_(job_ids))
+        )
+        reports_by_job = {r.job_id: r for r in reports_result.all()}
+        return [(j, reports_by_job.get(j.id)) for j in jobs]
+
     async def get_conversation_for_thread(
         self, thread_id: str
     ) -> Conversation | None:

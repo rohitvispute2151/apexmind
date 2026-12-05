@@ -246,7 +246,7 @@ const sourceEndpoints = computed(() => {
     </article>
 
     <!-- Shared Expandable Claim Evidence Accordion (accessible from both Visual & Dossier views) -->
-    <section class="hud-panel section-block shared-evidence" aria-labelledby="expand-ev-h">
+    <!-- <section class="hud-panel section-block shared-evidence" aria-labelledby="expand-ev-h">
       <h2 id="expand-ev-h" class="section-heading">Expandable Claim Evidence</h2>
       <div class="evidence-accordions">
         <details
@@ -265,7 +265,7 @@ const sourceEndpoints = computed(() => {
           <pre class="ev-json tabular-nums">{{ JSON.stringify(ev.supporting_data, null, 2) }}</pre>
         </details>
       </div>
-    </section>
+    </section> -->
   </div>
 </template>
 
@@ -273,6 +273,8 @@ const sourceEndpoints = computed(() => {
 .report-shell {
   display: grid;
   gap: var(--space-4);
+  min-width: 0;
+  max-width: 100%;
 }
 
 .view-toggle-bar {
@@ -309,6 +311,7 @@ const sourceEndpoints = computed(() => {
   background: var(--bg-row-alt);
   color: var(--text-muted);
   font-size: var(--text-xs);
+  overflow-wrap: anywhere;
 }
 
 .ev-highlighted {
@@ -323,6 +326,7 @@ const sourceEndpoints = computed(() => {
 .dossier {
   display: grid;
   gap: var(--space-4);
+  min-width: 0;
 }
 
 .dossier-hero {
@@ -331,6 +335,7 @@ const sourceEndpoints = computed(() => {
   border: 1px solid var(--border-strong);
   border-left: 3px solid var(--sector-purple);
   background: var(--bg-surface);
+  min-width: 0;
 }
 
 .hero-meta {
@@ -381,17 +386,19 @@ const sourceEndpoints = computed(() => {
 .dossier-grid {
   display: grid;
   gap: var(--space-4);
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
 }
 
 @media (min-width: 780px) {
   .dossier-grid {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 .section-block {
   padding: var(--space-4);
+  min-width: 0;
 }
 
 .section-heading {
@@ -408,6 +415,7 @@ const sourceEndpoints = computed(() => {
   display: grid;
   gap: var(--space-2);
   font-size: var(--text-sm);
+  overflow-wrap: anywhere;
 }
 
 .stint-rows {
@@ -416,6 +424,7 @@ const sourceEndpoints = computed(() => {
   padding: 0;
   display: grid;
   gap: var(--space-2);
+  min-width: 0;
 }
 
 .stint-row {
@@ -427,10 +436,12 @@ const sourceEndpoints = computed(() => {
   border-radius: var(--radius-sm);
   background: var(--bg-row-alt);
   border: 1px solid var(--border-hairline);
+  min-width: 0;
 }
 
 .stint-text {
   font-size: var(--text-xs);
+  overflow-wrap: anywhere;
 }
 
 .empty-note {

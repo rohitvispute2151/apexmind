@@ -27,6 +27,11 @@ def get_thread_config(
     return config
 
 
+def get_job_checkpoint_thread_id(thread_id: str, job_id: object) -> str:
+    """Build a per-job LangGraph checkpointer key so follow-ups never reuse prior job state."""
+    return f"{thread_id}:job:{job_id}"
+
+
 @asynccontextmanager
 async def postgres_checkpointer(
     conn_string: str | None = None,

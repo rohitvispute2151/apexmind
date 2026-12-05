@@ -176,14 +176,16 @@ watch(
 <style scoped>
 .mission-grid {
   flex: 1;
+  width: 100%;
+  min-width: 0;
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   min-height: calc(100vh - 57px);
 }
 
 @media (min-width: 1024px) {
   .mission-grid {
-    grid-template-columns: 268px 1fr auto;
+    grid-template-columns: 268px minmax(0, 1fr) auto;
   }
 }
 
@@ -193,13 +195,16 @@ watch(
 }
 
 .stage-inner {
+  width: 100%;
   max-width: 820px;
+  min-width: 0;
   margin: 0 auto;
 }
 
 .live-stack {
   display: grid;
   gap: var(--space-4);
+  min-width: 0;
 }
 
 .job-header {

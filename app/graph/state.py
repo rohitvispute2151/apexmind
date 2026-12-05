@@ -13,6 +13,8 @@ class ResearchGraphState(TypedDict, total=False):
     thread_id: str
     driver_numbers: list[int]
     conversation_summary: str | None
+    previous_queries: list[dict[str, Any]]
+    previous_results: list[dict[str, Any]]
     require_approval: bool
 
     # Planner & approval gate output

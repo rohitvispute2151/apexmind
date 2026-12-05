@@ -170,24 +170,26 @@ async def race_researcher_node(state: ResearchGraphState) -> dict[str, Any]:
             "Race-control messages were not retrieved; safety car/VSC windows cannot be verified."
         )
     else:
-        key_events = [
+        high_signal_msgs = [
             msg
             for msg in race_control
             if any(
                 kw
                 in f"{msg.get('category', '')} {msg.get('flag', '')} {msg.get('message', '')}".lower()
-                for kw in (
-                    "safety car",
-                    "virtual",
-                    "vsc",
-                    "red",
-                    "yellow",
-                    "penalty",
-                    "drs",
-                    "green",
-                )
+                for kw in ("safety car", "virtual", "vsc", "red", "penalty")
             )
         ]
+        routine_signal_msgs = [
+            msg
+            for msg in race_control
+            if msg not in high_signal_msgs
+            and any(
+                kw
+                in f"{msg.get('category', '')} {msg.get('flag', '')} {msg.get('message', '')}".lower()
+                for kw in ("yellow", "drs", "green")
+            )
+        ]
+        key_events = high_signal_msgs + routine_signal_msgs
         for msg in key_events[:15]:
             lap = msg.get("lap_number")
             lap_prefix = f"Lap {lap}: " if lap is not None else ""
@@ -196,7 +198,10 @@ async def race_researcher_node(state: ResearchGraphState) -> dict[str, Any]:
                 or "Event"
             )
             safe_msg = sanitize_untrusted_text(msg.get("message") or "", max_length=240)
-            timeline.append(f"{lap_prefix}[{cat}] {safe_msg}")
+            entry = f"{lap_prefix}[{cat}] {safe_msg}"
+            timeline.append(entry)
+            if msg in high_signal_msgs and len(findings) < 12:
+                findings.append(entry)
 
         findings.append(
             f"Extracted {len(key_events)} key race-control events out of {len(race_control)} messages."

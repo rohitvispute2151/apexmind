@@ -286,42 +286,39 @@ const xAxisTicks = computed(() => {
       </div>
     </section>
 
-    <!-- 3b. Session Classification Table -->
-    <section
-      v-if="facts.results.length"
-      class="hud-panel section-block"
-      aria-labelledby="classification-h"
-    >
-      <h2 id="classification-h" class="section-heading">Session Classification</h2>
-      <div class="table-wrap">
-        <table class="pit-table tabular-nums">
-          <thead>
-            <tr>
-              <th>Pos</th>
-              <th>Driver</th>
-              <th>Team</th>
-              <th>Laps</th>
-              <th>Gap</th>
-              <th>Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr
-              v-for="row in facts.results"
-              :key="`${row.driver_number}-${row.position ?? 'na'}`"
-            >
-              <td><strong>{{ row.position !== null && row.position !== undefined ? `P${row.position}` : "—" }}</strong></td>
-              <td><strong>{{ row.driver_code }}</strong></td>
-              <td>{{ row.team }}</td>
-              <td>{{ row.number_of_laps ?? "—" }}</td>
-              <td>{{ formatResultGap(row) }}</td>
-              <td>{{ row.status_flag }}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+    <!-- 6. Decisive Moments -->
+    <section class="hud-panel section-block" aria-labelledby="visual-moments-h">
+      <h2 id="visual-moments-h" class="section-heading">Decisive Strategic Moments</h2>
+      <p v-if="!sortedMoments.length" class="empty-note">
+        No single strategy-decisive moment found in the retrieved data.
+      </p>
+      <ol v-else class="moment-timeline">
+        <li v-for="m in sortedMoments" :key="`${m.rank}-${m.title}`" class="moment-item">
+          <span class="moment-rank tabular-nums">#{{ m.rank }}</span>
+          <div class="moment-body">
+            <div class="moment-head">
+              <span v-if="m.lap !== null && m.lap !== undefined" class="moment-lap tabular-nums">
+                Lap {{ m.lap }}
+              </span>
+              <strong class="moment-title">{{ m.title }}</strong>
+            </div>
+            <p class="moment-text tabular-nums">{{ m.text }}</p>
+            <div class="ev-chip-row">
+              <button
+                v-for="eid in m.evidence_ids"
+                :key="eid"
+                type="button"
+                class="ev-link-chip tabular-nums"
+                @click="emit('openEvidence', eid)"
+              >
+                ev #{{ eid }}
+              </button>
+            </div>
+          </div>
+        </li>
+      </ol>
     </section>
-
+    
     <!-- 4. Strategy Comparison + SVG Stint Timeline + Pit-Stop Table -->
     <section class="hud-panel section-block" aria-labelledby="strategy-h">
       <div class="section-head-row">
@@ -559,37 +556,40 @@ const xAxisTicks = computed(() => {
       </ul>
     </section>
 
-    <!-- 6. Decisive Moments -->
-    <section class="hud-panel section-block" aria-labelledby="visual-moments-h">
-      <h2 id="visual-moments-h" class="section-heading">Decisive Strategic Moments</h2>
-      <p v-if="!sortedMoments.length" class="empty-note">
-        No single strategy-decisive moment found in the retrieved data.
-      </p>
-      <ol v-else class="moment-timeline">
-        <li v-for="m in sortedMoments" :key="`${m.rank}-${m.title}`" class="moment-item">
-          <span class="moment-rank tabular-nums">#{{ m.rank }}</span>
-          <div class="moment-body">
-            <div class="moment-head">
-              <span v-if="m.lap !== null && m.lap !== undefined" class="moment-lap tabular-nums">
-                Lap {{ m.lap }}
-              </span>
-              <strong class="moment-title">{{ m.title }}</strong>
-            </div>
-            <p class="moment-text tabular-nums">{{ m.text }}</p>
-            <div class="ev-chip-row">
-              <button
-                v-for="eid in m.evidence_ids"
-                :key="eid"
-                type="button"
-                class="ev-link-chip tabular-nums"
-                @click="emit('openEvidence', eid)"
-              >
-                ev #{{ eid }}
-              </button>
-            </div>
-          </div>
-        </li>
-      </ol>
+    <!-- 3b. Session Classification Table -->
+    <section
+      v-if="facts.results.length"
+      class="hud-panel section-block"
+      aria-labelledby="classification-h"
+    >
+      <h2 id="classification-h" class="section-heading">Session Classification</h2>
+      <div class="table-wrap">
+        <table class="pit-table tabular-nums">
+          <thead>
+            <tr>
+              <th>Pos</th>
+              <th>Driver</th>
+              <th>Team</th>
+              <th>Laps</th>
+              <th>Gap</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr
+              v-for="row in facts.results"
+              :key="`${row.driver_number}-${row.position ?? 'na'}`"
+            >
+              <td><strong>{{ row.position !== null && row.position !== undefined ? `P${row.position}` : "—" }}</strong></td>
+              <td><strong>{{ row.driver_code }}</strong></td>
+              <td>{{ row.team }}</td>
+              <td>{{ row.number_of_laps ?? "—" }}</td>
+              <td>{{ formatResultGap(row) }}</td>
+              <td>{{ row.status_flag }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </section>
 
     <!-- 7. What the Data Can't Tell You -->
@@ -632,6 +632,8 @@ const xAxisTicks = computed(() => {
 .visual-report {
   display: grid;
   gap: var(--space-4);
+  min-width: 0;
+  max-width: 100%;
 }
 
 .verdict-hero {
@@ -640,6 +642,7 @@ const xAxisTicks = computed(() => {
   border: 1px solid var(--border-strong);
   border-left: 3px solid var(--sector-purple);
   background: var(--bg-surface);
+  min-width: 0;
 }
 
 .hero-meta {
@@ -727,12 +730,13 @@ const xAxisTicks = computed(() => {
 .takeaway-grid {
   display: grid;
   gap: var(--space-3);
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
 }
 
 @media (min-width: 720px) {
   .takeaway-grid {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -744,6 +748,8 @@ const xAxisTicks = computed(() => {
   background: var(--bg-row-alt);
   display: grid;
   gap: var(--space-2);
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .sev-decisive {
@@ -813,12 +819,13 @@ const xAxisTicks = computed(() => {
 .kpi-strip {
   display: grid;
   gap: var(--space-3);
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  min-width: 0;
 }
 
 @media (min-width: 680px) {
   .kpi-strip {
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 
@@ -850,13 +857,14 @@ const xAxisTicks = computed(() => {
 .team-grid {
   display: grid;
   gap: var(--space-3);
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   margin-bottom: var(--space-4);
+  min-width: 0;
 }
 
 @media (min-width: 680px) {
   .team-grid {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -865,6 +873,7 @@ const xAxisTicks = computed(() => {
   border-radius: var(--radius-sm);
   border: 1px solid var(--border-hairline);
   background: var(--bg-row-alt);
+  min-width: 0;
 }
 
 .team-head {
@@ -900,6 +909,8 @@ const xAxisTicks = computed(() => {
 .timeline-wrap {
   margin-bottom: var(--space-4);
   overflow-x: auto;
+  max-width: 100%;
+  min-width: 0;
 }
 
 .stint-svg {
@@ -932,6 +943,8 @@ const xAxisTicks = computed(() => {
 
 .table-wrap {
   overflow-x: auto;
+  max-width: 100%;
+  min-width: 0;
 }
 
 .pit-table {

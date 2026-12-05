@@ -81,10 +81,16 @@ def build_visual_report_prompt(
     query: str,
     facts: VisualFactsPack,
     supporting_evidence: list[dict[str, Any]],
+    conversation_summary: str | None = None,
     validation_errors: list[str] | None = None,
 ) -> str:
     """Build the user prompt with delimited untrusted blocks, exact schema, and indexed evidence."""
     safe_query = sanitize_untrusted_text(query, max_length=1000)
+    safe_summary = (
+        sanitize_untrusted_text(conversation_summary, max_length=1200)
+        if conversation_summary
+        else ""
+    )
 
     evidence_index = [
         {
@@ -116,6 +122,13 @@ def build_visual_report_prompt(
         evidence_json,
         "</evidence_index>",
     ]
+    if safe_summary:
+        parts += [
+            "",
+            "<conversation_summary>",
+            safe_summary,
+            "</conversation_summary>",
+        ]
 
     if validation_errors:
         joined_errors = "\n".join(f"- {err}" for err in validation_errors[:10])

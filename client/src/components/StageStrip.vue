@@ -159,12 +159,13 @@ const stages = computed<StageItem[]>(() => {
   padding: 0;
   display: grid;
   gap: var(--space-2);
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
 }
 
 @media (min-width: 680px) {
   .sector-track {
-    grid-template-columns: repeat(6, 1fr);
+    grid-template-columns: repeat(6, minmax(0, 1fr));
   }
 }
 
@@ -173,6 +174,7 @@ const stages = computed<StageItem[]>(() => {
   border-radius: var(--radius-sm);
   border: 1px solid var(--border-hairline);
   background: var(--bg-row-alt);
+  min-width: 0;
   transition:
     border-color var(--motion-base) var(--ease-telemetry),
     background-color var(--motion-base) var(--ease-telemetry),

@@ -48,19 +48,22 @@ const uiStore = useUiStore();
 <style scoped>
 .mission-grid {
   flex: 1;
+  width: 100%;
+  min-width: 0;
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   min-height: calc(100vh - 57px);
 }
 
 @media (min-width: 1024px) {
   .mission-grid {
-    grid-template-columns: 268px 1fr auto;
+    grid-template-columns: 268px minmax(0, 1fr) auto;
   }
 }
 
 .mission-stage {
   padding: var(--space-6) var(--space-4);
+  min-width: 0;
   display: flex;
   justify-content: center;
   align-items: flex-start;
@@ -69,6 +72,7 @@ const uiStore = useUiStore();
 .stage-inner {
   width: 100%;
   max-width: 780px;
+  min-width: 0;
   display: grid;
   gap: var(--space-5);
 }

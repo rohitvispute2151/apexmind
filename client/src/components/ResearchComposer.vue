@@ -243,6 +243,8 @@ async function submitPrompt(): Promise<void> {
   padding: var(--space-4);
   box-shadow: var(--shadow-panel);
   transition: border-color var(--motion-fast) var(--ease-telemetry);
+  min-width: 0;
+  max-width: 100%;
 }
 
 .composer-shell:focus-within {

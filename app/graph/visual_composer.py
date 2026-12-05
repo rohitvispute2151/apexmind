@@ -123,6 +123,7 @@ async def compose_visual_report_node(
                 query=query,
                 facts=facts,
                 supporting_evidence=supporting_evidence,
+                conversation_summary=state.get("conversation_summary"),
                 validation_errors=validation_errors,
             )
             try:

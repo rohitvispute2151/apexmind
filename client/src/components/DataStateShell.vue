@@ -97,9 +97,16 @@ const formattedUpdatedAt = computed(() => {
 </template>
 
 <style scoped>
+.data-shell,
+.success-wrapper {
+  min-width: 0;
+  max-width: 100%;
+}
+
 .loading-state {
   display: grid;
   gap: var(--space-4);
+  min-width: 0;
 }
 
 .sk-strip {

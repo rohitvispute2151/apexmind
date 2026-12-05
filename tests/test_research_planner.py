@@ -194,6 +194,101 @@ class TestResearchPlannerAndValidation(unittest.IsolatedAsyncioTestCase):
         finally:
             await llm_bad.close()
 
+    async def test_followup_calls_llm_summarizer_and_inherits_race_context(self) -> None:
+        captured_prompts: list[str] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            body = json.loads(request.content.decode("utf-8"))
+            user_msg = body["messages"][-1]["content"]
+            captured_prompts.append(user_msg)
+            if "Summarize the prior research turns below" in user_msg:
+                return httpx.Response(
+                    200,
+                    json={
+                        "choices": [
+                            {
+                                "message": {
+                                    "content": json.dumps(
+                                        {
+                                            "summary": (
+                                                "Turn 1 analyzed 2026 Hungary GP (NOR stint 4 soft vs Mercedes hard); "
+                                                "follow-up asks about Lap 56 VSC and NOR-VER final gap."
+                                            )
+                                        }
+                                    )
+                                }
+                            }
+                        ]
+                    },
+                )
+            return httpx.Response(
+                200,
+                json={
+                    "choices": [
+                        {
+                            "message": {
+                                "content": json.dumps(
+                                    {
+                                        "tasks": [
+                                            {
+                                                "task_type": "race_control_analysis",
+                                                "description": "Inspect Lap 56 VSC messages for 2026 Hungary GP",
+                                                "required_data": ["race_control", "laps"],
+                                            },
+                                            {
+                                                "task_type": "driver_comparison",
+                                                "description": "Compare final gaps between NOR and VER",
+                                                "required_data": ["session_results", "drivers"],
+                                            },
+                                        ],
+                                        "requires_historical_data": True,
+                                    }
+                                )
+                            }
+                        }
+                    ]
+                },
+            )
+
+        llm = _make_llm_service(handler)
+        try:
+            planner = ResearchPlanner(llm_service=llm)
+            plan = await planner.create_plan(
+                query="How did the VSC deployment on lap 56 impact the final gap between NOR and VER?",
+                season=None,
+                grand_prix=None,
+                previous_queries=[
+                    {
+                        "job_id": "job-1",
+                        "query": "What specific pace advantage did the soft compound give NOR in stint 4 compared to Mercedes' hard tyres?",
+                        "season": 2026,
+                        "grand_prix": "Hungary",
+                    }
+                ],
+                previous_results=[
+                    {
+                        "job_id": "job-1",
+                        "season": 2026,
+                        "grand_prix": "Hungary",
+                        "title": "2026 Hungaroring Strategy & Performance Report",
+                        "executive_summary": "NOR ran soft tyres in stint 4 vs Mercedes hard.",
+                    }
+                ],
+            )
+            self.assertEqual(len(captured_prompts), 2)
+            self.assertIn("Turn 1 analyzed 2026 Hungary GP", captured_prompts[1])
+            self.assertIn("<previous_research>", captured_prompts[1])
+            self.assertIn("<season>2026</season>", captured_prompts[1])
+            self.assertIn("<grand_prix>Hungary</grand_prix>", captured_prompts[1])
+            self.assertEqual(
+                [t.task_type for t in plan.tasks],
+                ["race_control_analysis", "driver_comparison"],
+            )
+            self.assertIn("get_race_control_messages", plan.tasks[0].mapped_tools)
+            self.assertIn("get_session_results", plan.tasks[1].mapped_tools)
+        finally:
+            await llm.close()
+
 
 if __name__ == "__main__":
     unittest.main()

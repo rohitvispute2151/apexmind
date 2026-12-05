@@ -516,3 +516,58 @@ class TestComposeVisualReportNodeAndGraph(unittest.IsolatedAsyncioTestCase):
             p for p in facts.answerable_parts if "Final race result" in p.question_part
         )
         self.assertTrue(res_part.covered)
+
+    def test_validator_matches_openf1_team_aliases(self) -> None:
+        from app.graph.visual_schemas import VisualNarrative
+        from app.graph.visual_validator import validate_visual_narrative
+
+        sample = _load_sample_report()
+        report_data = dict(sample["report_data"])
+        evidence = list(report_data.get("supporting_evidence") or [])
+        evidence.append(
+            {
+                "claim": "HAD (Red Bull Racing) finished P3 (Finished, gap +12.5s, 78 laps).",
+                "analyst": "race_researcher",
+                "source_endpoint": "/session_result",
+                "session_key": 9839,
+                "verification_status": "verified",
+                "confidence": 1.0,
+                "source_reference": {"driver_number": 6},
+                "supporting_data": {
+                    "driver_number": 6,
+                    "position": 3,
+                    "gap_to_leader": 12.5,
+                    "number_of_laps": 78,
+                    "dnf": False,
+                    "dns": False,
+                    "dsq": False,
+                },
+            }
+        )
+        report_data["supporting_evidence"] = evidence
+        facts = build_facts_pack(
+            query="Compare Mercedes and Ferrari at 2024 Abu Dhabi",
+            final_report=report_data,
+            season=2025,
+            retrieved_data={
+                "drivers": [
+                    {"driver_number": 6, "name_acronym": "HAD", "team_name": "Red Bull Racing"},
+                ]
+            },
+        )
+        payload = _valid_visual_narrative_payload(
+            overrides={
+                "team_comparison": {
+                    "text": "Ferrari pitted first on Lap 8 while Red Bull Racing and Red Bull trailed.",
+                    "evidence_ids": [0],
+                },
+            }
+        )
+        narrative = VisualNarrative.model_validate(payload)
+        issues = validate_visual_narrative(
+            narrative,
+            facts=facts,
+            query="Compare Mercedes and Ferrari at 2024 Abu Dhabi",
+            supporting_evidence=evidence,
+        )
+        self.assertEqual(issues, [])

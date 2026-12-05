@@ -1,6 +1,7 @@
 """Planner and MCP data-retrieval nodes for the ApexMind LangGraph workflow."""
 
 import asyncio
+import re
 from collections.abc import Callable
 from contextlib import AbstractAsyncContextManager
 from typing import Any
@@ -20,15 +21,8 @@ logger = get_logger(__name__)
 MCPClientFactory = Callable[[], AbstractAsyncContextManager[OpenF1MCPClient]]
 
 
-def _select_target_drivers(
-    query: str,
-    drivers: list[dict[str, Any]],
-    explicit_drivers: list[int] | None,
-) -> list[int]:
-    if explicit_drivers:
-        return explicit_drivers
-
-    lowered = query.lower()
+def _match_drivers_in_text(text: str, drivers: list[dict[str, Any]]) -> list[int]:
+    lowered = text.lower()
     matched: list[int] = []
     for driver in drivers:
         team = str(driver.get("team_name") or "").lower()
@@ -36,15 +30,62 @@ def _select_target_drivers(
         acronym = str(driver.get("name_acronym") or "").lower()
         last_name = full_name.split()[-1] if full_name else ""
         if (
-            (team and team in lowered)
-            or (last_name and len(last_name) >= 3 and last_name in lowered)
-            or (acronym and len(acronym) == 3 and acronym in lowered.split())
+            (team and re.search(rf"\b{re.escape(team)}\b", lowered))
+            or (
+                last_name
+                and len(last_name) >= 3
+                and re.search(rf"\b{re.escape(last_name)}\b", lowered)
+            )
+            or (
+                acronym
+                and len(acronym) == 3
+                and re.search(rf"\b{re.escape(acronym)}\b", lowered)
+            )
         ):
             matched.append(int(driver["driver_number"]))
+    return list(dict.fromkeys(matched))
 
+
+def _select_target_drivers(
+    query: str,
+    drivers: list[dict[str, Any]],
+    explicit_drivers: list[int] | None,
+    *,
+    previous_queries: list[dict[str, Any]] | None = None,
+    previous_results: list[dict[str, Any]] | None = None,
+) -> list[int]:
+    if explicit_drivers:
+        return explicit_drivers
+
+    matched = _match_drivers_in_text(query, drivers)
     if matched:
-        return list(dict.fromkeys(matched))
+        return matched
+
+    prior_text_parts = [
+        str(item.get("query") or "") for item in (previous_queries or [])
+    ] + [str(item.get("executive_summary") or "") for item in (previous_results or [])]
+    if prior_text_parts:
+        prior_matched = _match_drivers_in_text(" ".join(prior_text_parts), drivers)
+        if prior_matched:
+            return prior_matched
+
     return [int(d["driver_number"]) for d in drivers[:4] if "driver_number" in d]
+
+
+def _resolve_season_and_gp(state: ResearchGraphState) -> tuple[int, str]:
+    season = state.get("season")
+    grand_prix = state.get("grand_prix")
+    history = list(state.get("previous_queries") or []) + list(
+        state.get("previous_results") or []
+    )
+    for item in reversed(history):
+        if season is None and item.get("season") is not None:
+            season = int(item["season"])
+        if not grand_prix and item.get("grand_prix"):
+            grand_prix = str(item["grand_prix"])
+        if season is not None and grand_prix:
+            break
+    return (season or 2024, grand_prix or state["query"])
 
 
 async def run_planner_node(
@@ -54,22 +95,41 @@ async def run_planner_node(
 ) -> dict[str, Any]:
     """Step 1: Convert the user's question into a validated research plan."""
     planner = ResearchPlanner(llm_service=llm_service)
+    previous_queries = state.get("previous_queries") or []
+    previous_results = state.get("previous_results") or []
     plan = await planner.create_plan(
         query=state["query"],
         season=state.get("season"),
         grand_prix=state.get("grand_prix"),
         conversation_summary=state.get("conversation_summary"),
+        previous_queries=previous_queries,
+        previous_results=previous_results,
     )
     cfg = get_settings()
     logger.info("Planner node completed", extra={"path": "planner"})
-    return {
+    updates: dict[str, Any] = {
         "plan": plan.model_dump(mode="json"),
-        "retrieval_pass": state.get("retrieval_pass", 0),
-        "research_passes": state.get("research_passes", 0),
-        "iteration_count": state.get("iteration_count", 0) + 1,
+        "retrieval_pass": 0,
+        "research_passes": 0,
+        "iteration_count": 1,
         "max_iterations": state.get("max_iterations") or cfg.max_graph_iterations,
-        "max_research_passes": state.get("max_research_passes") or cfg.max_research_passes,
+        "max_research_passes": state.get("max_research_passes")
+        or cfg.max_research_passes,
     }
+    for reset_key, reset_val in (
+        ("approval_decision", None),
+        ("retrieved_data", {}),
+        ("targeted_data_requests", []),
+        ("race_research_output", None),
+        ("strategy_analysis_output", None),
+        ("tyre_analysis_output", None),
+        ("verification_result", None),
+        ("final_report", None),
+        ("visual_report", None),
+    ):
+        if reset_key in state:
+            updates[reset_key] = reset_val
+    return updates
 
 
 def is_broad_research_pass(plan: ValidatedResearchPlan) -> bool:
@@ -86,9 +146,7 @@ async def approval_gate_node(state: ResearchGraphState) -> dict[str, Any]:
     if not needs_approval:
         return {"approval_decision": {"approved": True, "auto_approved": True}}
 
-    planned_tools = sorted(
-        {tool for task in plan.tasks for tool in task.mapped_tools}
-    )
+    planned_tools = sorted({tool for task in plan.tasks for tool in task.mapped_tools})
     human_response = interrupt(
         {
             "type": "research_approval_required",
@@ -167,8 +225,7 @@ async def run_retrieve_data_node(
     # Ensure mapped tools from the plan are honored strictly via allowlist.
     allowed_tools = {DATA_TO_MCP_TOOL[req] for req in requested_data}
 
-    season = state.get("season") or 2024
-    grand_prix = state.get("grand_prix") or state["query"]
+    season, grand_prix = _resolve_season_and_gp(state)
 
     try:
         async with mcp_client_factory() as client:
@@ -214,6 +271,8 @@ async def run_retrieve_data_node(
                 state["query"],
                 drivers_list,
                 state.get("driver_numbers"),
+                previous_queries=state.get("previous_queries"),
+                previous_results=state.get("previous_results"),
             )
             retrieved["target_driver_numbers"] = target_drivers
 
@@ -231,9 +290,14 @@ async def run_retrieve_data_node(
                 except MCPClientError as exc:
                     errors.append(f"get_session_results failed: {exc}")
 
-            if "get_driver_laps" in allowed_tools and "laps" not in retrieved:
-                laps_by_driver: dict[str, list[dict[str, Any]]] = {}
-                for drv in target_drivers:
+            if "get_driver_laps" in allowed_tools:
+                laps_by_driver: dict[str, list[dict[str, Any]]] = dict(
+                    retrieved.get("laps") or {}
+                )
+                missing_lap_drivers = [
+                    drv for drv in target_drivers if str(drv) not in laps_by_driver
+                ]
+                for drv in missing_lap_drivers:
                     try:
                         laps = await client.get_driver_laps(session_key, drv)
                         laps_by_driver[str(drv)] = [
@@ -245,9 +309,14 @@ async def run_retrieve_data_node(
                     retrieved["laps"] = laps_by_driver
                     fetched_endpoints.add("/laps")
 
-            if "get_stints" in allowed_tools and "stints" not in retrieved:
-                stints_by_driver: dict[str, list[dict[str, Any]]] = {}
-                for drv in target_drivers:
+            if "get_stints" in allowed_tools:
+                stints_by_driver: dict[str, list[dict[str, Any]]] = dict(
+                    retrieved.get("stints") or {}
+                )
+                missing_stint_drivers = [
+                    drv for drv in target_drivers if str(drv) not in stints_by_driver
+                ]
+                for drv in missing_stint_drivers:
                     try:
                         stints = await client.get_stints(session_key, drv)
                         stints_by_driver[str(drv)] = [

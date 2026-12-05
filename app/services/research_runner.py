@@ -11,8 +11,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import get_settings
 from app.core.logging import get_logger
 from app.core.resilience import sanitize_untrusted_text
-from app.db.models import ResearchJob
-from app.graph.checkpointer import get_thread_config, postgres_checkpointer
+from app.db.models import ResearchJob, ResearchReport
+from app.graph.checkpointer import (
+    get_job_checkpoint_thread_id,
+    get_thread_config,
+    postgres_checkpointer,
+)
 from app.repositories.research_repository import ResearchRepository
 
 logger = get_logger(__name__)
@@ -53,6 +57,88 @@ def _extract_interrupt_payload(result: dict[str, Any]) -> dict[str, Any] | None:
     first = interrupts[0]
     value = getattr(first, "value", first)
     return value if isinstance(value, dict) else {"value": value}
+
+
+def _build_thread_history_inputs(
+    turns: list[tuple[ResearchJob, ResearchReport | None]],
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Build bounded previous_queries and previous_results payloads for ResearchGraphState."""
+    previous_queries: list[dict[str, Any]] = []
+    previous_results: list[dict[str, Any]] = []
+
+    for prev_job, prev_report in turns:
+        previous_queries.append(
+            {
+                "job_id": str(prev_job.id),
+                "query": sanitize_untrusted_text(prev_job.query, max_length=400),
+                "season": prev_job.season,
+                "grand_prix": sanitize_untrusted_text(
+                    prev_job.grand_prix, max_length=80
+                )
+                if prev_job.grand_prix
+                else None,
+                "created_at": (
+                    prev_job.created_at.isoformat() if prev_job.created_at else None
+                ),
+            }
+        )
+        if prev_report is None:
+            continue
+        rdata = prev_report.report_data if isinstance(prev_report.report_data, dict) else {}
+        evidence = rdata.get("supporting_evidence") or []
+        session_key = next(
+            (
+                ev.get("session_key")
+                for ev in evidence
+                if isinstance(ev, dict) and ev.get("session_key") is not None
+            ),
+            None,
+        )
+        compact_evidence = [
+            {
+                "endpoint": ev.get("source_endpoint"),
+                "claim": sanitize_untrusted_text(str(ev.get("claim") or ""), max_length=180),
+                "driver_number": (ev.get("supporting_data") or {}).get("driver_number")
+                if isinstance(ev.get("supporting_data"), dict)
+                else None,
+            }
+            for ev in evidence[:10]
+            if isinstance(ev, dict)
+        ]
+        previous_results.append(
+            {
+                "job_id": str(prev_job.id),
+                "query": sanitize_untrusted_text(prev_job.query, max_length=400),
+                "season": prev_job.season,
+                "grand_prix": sanitize_untrusted_text(
+                    prev_job.grand_prix, max_length=80
+                )
+                if prev_job.grand_prix
+                else None,
+                "session_key": session_key,
+                "title": sanitize_untrusted_text(prev_report.title, max_length=160),
+                "executive_summary": sanitize_untrusted_text(
+                    prev_report.executive_summary or rdata.get("executive_summary") or "",
+                    max_length=400,
+                ),
+                "race_context": sanitize_untrusted_text(
+                    str(rdata.get("race_context") or ""), max_length=500
+                ),
+                "team_strategy_comparison": sanitize_untrusted_text(
+                    str(rdata.get("team_strategy_comparison") or ""), max_length=500
+                ),
+                "tyre_and_stint_analysis": sanitize_untrusted_text(
+                    str(rdata.get("tyre_and_stint_analysis") or ""), max_length=500
+                ),
+                "decisive_strategic_moments": [
+                    sanitize_untrusted_text(str(m), max_length=200)
+                    for m in (rdata.get("decisive_strategic_moments") or [])[:5]
+                ],
+                "key_evidence": compact_evidence,
+            }
+        )
+
+    return previous_queries, previous_results
 
 
 class ResearchRunner:
@@ -177,6 +263,13 @@ class ResearchRunner:
 
         conversation = await repo.get_conversation_by_id(job.conversation_id)
         conversation_summary = conversation.summary if conversation else None
+        previous_queries: list[dict[str, Any]] = []
+        previous_results: list[dict[str, Any]] = []
+        if conversation is not None:
+            prior_turns = await repo.list_completed_thread_turns(
+                job.thread_id, exclude_job_id=job.id, limit=5
+            )
+            previous_queries, previous_results = _build_thread_history_inputs(prior_turns)
 
         job.status = "running"
         job.error_message = None
@@ -190,13 +283,28 @@ class ResearchRunner:
             "grand_prix": job.grand_prix,
             "thread_id": job.thread_id,
             "conversation_summary": conversation_summary,
+            "previous_queries": previous_queries,
+            "previous_results": previous_results,
             "require_approval": require_approval,
+            "plan": None,
+            "approval_decision": None,
+            "retrieved_data": {},
+            "retrieval_pass": 0,
+            "targeted_data_requests": [],
+            "race_research_output": None,
+            "strategy_analysis_output": None,
+            "tyre_analysis_output": None,
+            "verification_result": None,
+            "research_passes": 0,
             "iteration_count": 0,
             "max_iterations": cfg.max_graph_iterations,
             "max_research_passes": cfg.max_research_passes,
+            "final_report": None,
+            "visual_report": None,
         }
+        checkpoint_id = get_job_checkpoint_thread_id(job.thread_id, job.id)
         config = get_thread_config(
-            job.thread_id, recursion_limit=cfg.max_graph_iterations
+            checkpoint_id, recursion_limit=cfg.max_graph_iterations
         )
 
         try:
@@ -283,8 +391,9 @@ class ResearchRunner:
         await repo.commit()
 
         cfg = get_settings()
+        checkpoint_id = get_job_checkpoint_thread_id(job.thread_id, job.id)
         config = get_thread_config(
-            job.thread_id, recursion_limit=cfg.max_graph_iterations
+            checkpoint_id, recursion_limit=cfg.max_graph_iterations
         )
         resume_cmd = Command(resume={"approved": approved, "comment": comment})
 

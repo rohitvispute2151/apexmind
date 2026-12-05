@@ -61,15 +61,43 @@ _KNOWN_TEAM_NAMES = (
     "McLaren",
     "Ferrari",
     "Red Bull",
+    "Red Bull Racing",
     "Mercedes",
     "Aston Martin",
     "Alpine",
     "Williams",
+    "Racing Bulls",
     "RB",
     "Haas",
-    "Sauber",
     "Kick Sauber",
+    "Sauber",
+    "Audi",
+    "Cadillac",
 )
+
+_TEAM_ALIASES: dict[str, tuple[str, ...]] = {
+    "red bull": ("red bull", "red bull racing", "oracle red bull"),
+    "rb": ("rb", "racing bulls", "visa cash app rb"),
+    "racing bulls": ("racing bulls", "rb", "visa cash app rb"),
+    "sauber": ("sauber", "kick sauber", "stake f1 team kick sauber"),
+    "kick sauber": ("kick sauber", "sauber", "stake f1 team kick sauber"),
+    "haas": ("haas", "haas f1 team", "moneygram haas"),
+}
+
+
+def _team_in_allowed(team_name: str, allowed_teams: set[str]) -> bool:
+    """Match a team mention against OpenF1 constructor names (exact or known short alias)."""
+    low = team_name.strip().lower()
+    if not low:
+        return False
+    aliases = _TEAM_ALIASES.get(low, (low,))
+    for candidate in allowed_teams:
+        c_low = candidate.strip().lower()
+        if c_low == low or c_low in aliases:
+            return True
+        if any(re.search(rf"\b{re.escape(alias)}\b", c_low) for alias in aliases):
+            return True
+    return False
 
 _KNOWN_COMPOUNDS = ("SOFT", "MEDIUM", "HARD", "INTERMEDIATE", "WET")
 
@@ -214,7 +242,7 @@ def validate_visual_narrative(
     allowed_compounds = {s.compound.upper() for s in facts.stints}
 
     for i, t in enumerate(narrative.takeaways):
-        if t.favours is not None and t.favours not in allowed_teams:
+        if t.favours is not None and not _team_in_allowed(t.favours, allowed_teams):
             issues.append(
                 f"takeaways[{i}].favours '{t.favours}' is not in input teams {sorted(allowed_teams)}"
             )
@@ -277,7 +305,7 @@ def validate_visual_narrative(
 
         for team_name in _KNOWN_TEAM_NAMES:
             if re.search(rf"\b{re.escape(team_name)}\b", text, re.IGNORECASE):
-                in_facts = any(t.lower() == team_name.lower() for t in allowed_teams)
+                in_facts = _team_in_allowed(team_name, allowed_teams)
                 if not in_facts and not (
                     is_unanswered_or_followup
                     and re.search(rf"\b{re.escape(team_name)}\b", query, re.IGNORECASE)
