@@ -87,9 +87,14 @@ class ResearchRunner:
             await repo.commit()
             return
 
+        report_payload = dict(final_report)
+        visual_report = result.get("visual_report")
+        if visual_report is not None:
+            report_payload["visual_report"] = visual_report
+
         await repo.save_report_with_evidence(
             job_id=job.id,
-            final_report=final_report,
+            final_report=report_payload,
         )
 
         conversation = await repo.get_conversation_by_id(job.conversation_id)
@@ -97,8 +102,8 @@ class ResearchRunner:
             conversation.summary = build_compact_conversation_summary(
                 previous_summary=conversation.summary,
                 query=job.query,
-                report_title=final_report["title"],
-                executive_summary=final_report.get("executive_summary") or "",
+                report_title=report_payload["title"],
+                executive_summary=report_payload.get("executive_summary") or "",
             )
 
         job.status = "completed"
@@ -107,12 +112,15 @@ class ResearchRunner:
         job.completed_at = datetime.now(timezone.utc)
         repo.add_agent_event(
             job_id=job.id,
-            node_name="synthesize_report",
+            node_name="compose_visual_report",
             event_type="workflow_completed",
             status="completed",
             output_metadata={
-                "evidence_count": len(final_report.get("supporting_evidence") or []),
+                "evidence_count": len(report_payload.get("supporting_evidence") or []),
                 "retrieval_pass": result.get("retrieval_pass"),
+                "visual_report_status": (
+                    visual_report.get("status") if isinstance(visual_report, dict) else None
+                ),
             },
         )
         await repo.commit()
@@ -262,6 +270,7 @@ class ResearchRunner:
             raise ValueError(f"ResearchJob '{job_id}' not found")
 
         job.status = "running"
+        job.progress = max(job.progress or 0, 35)
         job.error_message = None
         job.retry_count += 1
         repo.add_agent_event(

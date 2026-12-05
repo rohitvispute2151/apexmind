@@ -78,3 +78,4 @@ class FinalResearchReport(BaseModel):
     uncertainty_label: UncertaintyLabel = "insufficient_evidence"
     uncertainty_reason: str | None = None
     markdown_content: str
+    visual_report: dict[str, Any] | None = None

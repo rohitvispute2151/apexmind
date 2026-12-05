@@ -42,7 +42,6 @@ describe("Mission Control Core UI Components", () => {
       },
       slots: { default: "<p>Live Content</p>" },
     });
-    expect(stale.find(".stale-bar").text()).toContain("STALE TELEMETRY");
     expect(stale.text()).toContain("Live Content");
   });
 

@@ -14,8 +14,12 @@ def _driver_label_map(drivers: list[dict[str, Any]]) -> dict[int, str]:
         num = d.get("driver_number")
         if num is None:
             continue
-        acronym = sanitize_untrusted_text(d.get("name_acronym"), max_length=16) or f"#{num}"
-        team = sanitize_untrusted_text(d.get("team_name"), max_length=60) or "Unknown Team"
+        acronym = (
+            sanitize_untrusted_text(d.get("name_acronym"), max_length=16) or f"#{num}"
+        )
+        team = (
+            sanitize_untrusted_text(d.get("team_name"), max_length=60) or "Unknown Team"
+        )
         labels[int(num)] = f"{acronym} ({team})"
     return labels
 
@@ -26,9 +30,11 @@ async def race_researcher_node(state: ResearchGraphState) -> dict[str, Any]:
     session = data.get("session") or {}
     session_key = session.get("session_key")
     drivers = data.get("drivers") or []
+    session_results = data.get("session_results")
     race_control = data.get("race_control")
     weather = data.get("weather")
     laps_map = data.get("laps") or {}
+    target_drivers = set(data.get("target_driver_numbers") or [])
 
     labels = _driver_label_map(drivers)
     findings: list[str] = []
@@ -40,7 +46,10 @@ async def race_researcher_node(state: ResearchGraphState) -> dict[str, Any]:
     if session:
         raw_gp = session.get("location") or session.get("country_name") or "Race"
         gp_label = sanitize_untrusted_text(raw_gp, max_length=80) or "Race"
-        sess_name = sanitize_untrusted_text(session.get("session_name"), max_length=40) or "Race"
+        sess_name = (
+            sanitize_untrusted_text(session.get("session_name"), max_length=40)
+            or "Race"
+        )
         findings.append(
             f"Session {session_key} resolved for {session.get('year')} {gp_label} ({sess_name})."
         )
@@ -62,22 +71,130 @@ async def race_researcher_node(state: ResearchGraphState) -> dict[str, Any]:
     else:
         data_gaps.append("session")
 
+    query_low = str(state.get("query") or "").lower()
+    asks_classification = any(
+        kw in query_low
+        for kw in (
+            "result",
+            "winner",
+            "won",
+            "gap",
+            "finish",
+            "position",
+            "podium",
+            "standing",
+            "classification",
+        )
+    )
+    if session_results is None:
+        if asks_classification:
+            data_gaps.append("session_results")
+    elif session_results:
+        ordered_results = sorted(
+            session_results,
+            key=lambda r: (r.get("position") is None, r.get("position") or 999),
+        )
+        emitted_drv: set[int] = set()
+        for row in ordered_results:
+            drv_num = row.get("driver_number")
+            if drv_num is None:
+                continue
+            drv_int = int(drv_num)
+            pos = row.get("position")
+            if not ((pos is not None and pos <= 3) or drv_int in target_drivers):
+                continue
+            if drv_int in emitted_drv:
+                continue
+            emitted_drv.add(drv_int)
+            label = labels.get(drv_int, f"#{drv_int}")
+            gap = row.get("gap_to_leader")
+            laps_done = row.get("number_of_laps")
+            duration = row.get("duration")
+            dnf = bool(row.get("dnf"))
+            dns = bool(row.get("dns"))
+            dsq = bool(row.get("dsq"))
+            status_suffix = (
+                "DNF" if dnf else "DNS" if dns else "DSQ" if dsq else "Finished"
+            )
+            if pos is not None:
+                gap_str = (
+                    "Leader"
+                    if gap in (0, 0.0)
+                    else f"+{gap}s"
+                    if isinstance(gap, (int, float))
+                    else str(gap)
+                    if gap is not None
+                    else "—"
+                )
+                findings.append(
+                    f"P{pos} {label}: {status_suffix}, gap {gap_str}, {laps_done if laps_done is not None else '?'} laps."
+                )
+                claim_txt = (
+                    f"{label} finished P{pos} ({status_suffix}, gap {gap_str}, "
+                    f"{laps_done if laps_done is not None else 0} laps)."
+                )
+            else:
+                findings.append(
+                    f"{label}: {status_suffix}, {laps_done if laps_done is not None else '?'} laps."
+                )
+                claim_txt = f"{label} recorded session status {status_suffix}."
+
+            claims.append(
+                ClaimEvidence(
+                    claim=claim_txt,
+                    analyst="race_researcher",
+                    source_endpoint="/session_result",
+                    session_key=session_key,
+                    source_reference={
+                        "session_key": session_key,
+                        "driver_number": drv_int,
+                        "position": pos,
+                    },
+                    supporting_data={
+                        "driver_number": drv_int,
+                        "position": pos,
+                        "gap_to_leader": gap,
+                        "number_of_laps": laps_done,
+                        "duration": duration,
+                        "dnf": dnf,
+                        "dns": dns,
+                        "dsq": dsq,
+                    },
+                    confidence=0.98,
+                )
+            )
+
     if race_control is None:
         data_gaps.append("race_control")
-        caveats.append("Race-control messages were not retrieved; safety car/VSC windows cannot be verified.")
+        caveats.append(
+            "Race-control messages were not retrieved; safety car/VSC windows cannot be verified."
+        )
     else:
         key_events = [
             msg
             for msg in race_control
             if any(
-                kw in f"{msg.get('category', '')} {msg.get('flag', '')} {msg.get('message', '')}".lower()
-                for kw in ("safety car", "virtual", "vsc", "red", "yellow", "penalty", "drs", "green")
+                kw
+                in f"{msg.get('category', '')} {msg.get('flag', '')} {msg.get('message', '')}".lower()
+                for kw in (
+                    "safety car",
+                    "virtual",
+                    "vsc",
+                    "red",
+                    "yellow",
+                    "penalty",
+                    "drs",
+                    "green",
+                )
             )
         ]
         for msg in key_events[:15]:
             lap = msg.get("lap_number")
             lap_prefix = f"Lap {lap}: " if lap is not None else ""
-            cat = sanitize_untrusted_text(msg.get("category") or "Event", max_length=40) or "Event"
+            cat = (
+                sanitize_untrusted_text(msg.get("category") or "Event", max_length=40)
+                or "Event"
+            )
             safe_msg = sanitize_untrusted_text(msg.get("message") or "", max_length=240)
             timeline.append(f"{lap_prefix}[{cat}] {safe_msg}")
 
@@ -104,7 +221,9 @@ async def race_researcher_node(state: ResearchGraphState) -> dict[str, Any]:
         for drv_str, drv_laps in laps_map.items():
             drv_num = int(drv_str)
             label = labels.get(drv_num, f"#{drv_num}")
-            valid_laps = [lap for lap in drv_laps if lap.get("lap_duration") is not None]
+            valid_laps = [
+                lap for lap in drv_laps if lap.get("lap_duration") is not None
+            ]
             if valid_laps:
                 fastest = min(valid_laps, key=lambda l: float(l["lap_duration"]))
                 findings.append(
@@ -114,11 +233,21 @@ async def race_researcher_node(state: ResearchGraphState) -> dict[str, Any]:
                     f"Lap {fastest.get('lap_number')}: {label} set personal best {fastest['lap_duration']:.3f}s."
                 )
     else:
-        caveats.append("Driver lap series unavailable; lap-by-lap position and pace milestones are limited.")
+        caveats.append(
+            "Driver lap series unavailable; lap-by-lap position and pace milestones are limited."
+        )
 
     if weather:
-        air_temps = [w["air_temperature"] for w in weather if w.get("air_temperature") is not None]
-        track_temps = [w["track_temperature"] for w in weather if w.get("track_temperature") is not None]
+        air_temps = [
+            w["air_temperature"]
+            for w in weather
+            if w.get("air_temperature") is not None
+        ]
+        track_temps = [
+            w["track_temperature"]
+            for w in weather
+            if w.get("track_temperature") is not None
+        ]
         rain = any((w.get("rainfall") or 0) > 0 for w in weather)
         if air_temps or track_temps:
             findings.append(
@@ -168,7 +297,10 @@ async def strategy_analyst_node(state: ResearchGraphState) -> dict[str, Any]:
         int(m["lap_number"])
         for m in race_control
         if m.get("lap_number") is not None
-        and any(kw in str(m.get("message", "")).lower() for kw in ("safety car", "vsc", "virtual"))
+        and any(
+            kw in str(m.get("message", "")).lower()
+            for kw in ("safety car", "vsc", "virtual")
+        )
     }
 
     relevant_pits = [
@@ -192,8 +324,16 @@ async def strategy_analyst_node(state: ResearchGraphState) -> dict[str, Any]:
                 analyst="strategy_analyst",
                 source_endpoint="/pit",
                 session_key=session_key,
-                source_reference={"session_key": session_key, "driver_number": drv, "lap_number": lap_num},
-                supporting_data={"driver_number": drv, "lap_number": lap_num, "pit_duration": dur},
+                source_reference={
+                    "session_key": session_key,
+                    "driver_number": drv,
+                    "lap_number": lap_num,
+                },
+                supporting_data={
+                    "driver_number": drv,
+                    "lap_number": lap_num,
+                    "pit_duration": dur,
+                },
                 confidence=0.95,
             )
         )
@@ -205,9 +345,7 @@ async def strategy_analyst_node(state: ResearchGraphState) -> dict[str, Any]:
             max(0, int(s.get("lap_end", 1)) - int(s.get("lap_start", 1)) + 1)
             for s in stints
         ]
-        findings.append(
-            f"{label} ran {len(stints)} stint(s) with lengths {lengths}."
-        )
+        findings.append(f"{label} ran {len(stints)} stint(s) with lengths {lengths}.")
         claims.append(
             ClaimEvidence(
                 claim=f"{label} completed {len(stints)} stint(s) of lengths {lengths}.",
@@ -289,7 +427,10 @@ async def tyre_analyst_node(state: ResearchGraphState) -> dict[str, Any]:
         int(m["lap_number"])
         for m in race_control
         if m.get("lap_number") is not None
-        and any(kw in str(m.get("message", "")).lower() for kw in ("safety car", "vsc", "virtual", "yellow"))
+        and any(
+            kw in str(m.get("message", "")).lower()
+            for kw in ("safety car", "vsc", "virtual", "yellow")
+        )
     }
     rain_present = any((w.get("rainfall") or 0) > 0 for w in weather)
 
@@ -304,7 +445,12 @@ async def tyre_analyst_node(state: ResearchGraphState) -> dict[str, Any]:
 
         for stint in stints:
             stint_num = int(stint.get("stint_number") or 1)
-            compound = sanitize_untrusted_text(stint.get("compound") or "UNKNOWN", max_length=24) or "UNKNOWN"
+            compound = (
+                sanitize_untrusted_text(
+                    stint.get("compound") or "UNKNOWN", max_length=24
+                )
+                or "UNKNOWN"
+            )
             lap_start = int(stint.get("lap_start") or 1)
             lap_end = int(stint.get("lap_end") or lap_start)
 
@@ -333,7 +479,7 @@ async def tyre_analyst_node(state: ResearchGraphState) -> dict[str, Any]:
                 if len(clean_times) >= 4 and delta > 0.4 and not rain_present:
                     deg_note = (
                         f"pace slowed by +{delta:.3f}s from early to late clean stint laps "
-                        "(consistent with degradation, though traffic/fuel/driver pace may contribute)"
+                        "(consistent with degradation, though traffic/driver pace may contribute)"
                     )
                 elif len(clean_times) < 4:
                     deg_note = "too few clean laps to infer degradation"
@@ -380,9 +526,13 @@ async def tyre_analyst_node(state: ResearchGraphState) -> dict[str, Any]:
                 )
 
     if rain_present:
-        caveats.append("Rainfall was recorded during the session; wet-track evolution confounds dry degradation signals.")
+        caveats.append(
+            "Rainfall was recorded during the session; wet-track evolution confounds dry degradation signals."
+        )
     if not race_control:
-        caveats.append("Race-control data absent; safety-car/yellow-flag laps could not be filtered from stint pace.")
+        caveats.append(
+            "Race-control data absent; safety-car/yellow-flag laps could not be filtered from stint pace."
+        )
 
     summary = (
         f"Evaluated tyre stints across {len(stints_map)} driver(s) with confounder filtering."

@@ -27,7 +27,7 @@ const waitSeconds = ref(0);
 let waitTimer: ReturnType<typeof setInterval> | null = null;
 
 onMounted(() => {
-  headingRef.value?.focus();
+  headingRef.value?.focus({ preventScroll: true });
   waitTimer = setInterval(() => {
     waitSeconds.value += 1;
   }, 1000);
@@ -220,6 +220,11 @@ async function handleScopedDispatch(): Promise<void> {
   font-size: var(--text-xs);
   color: var(--sector-yellow);
   font-weight: 700;
+}
+
+.gate-title:focus {
+  outline: none;
+  box-shadow: none;
 }
 
 .gate-title {

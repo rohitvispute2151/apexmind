@@ -18,6 +18,7 @@ import {
 import type {
   ResearchRequest,
   ResearchResumeRequest,
+  ResearchStatusResponse,
 } from "@/api/schemas";
 import { ApiClientError } from "@/api/client";
 
@@ -158,7 +159,20 @@ export function useResumeResearchMutation(jobId: MaybeRefOrGetter<string>) {
   return useMutation({
     mutationFn: (payload: ResearchResumeRequest) =>
       resumeResearchJob(toValue(jobId), payload),
-    onSuccess: (data) => {
+    onSuccess: (data, variables) => {
+      qc.setQueryData<ResearchStatusResponse | undefined>(
+        queryKeys.jobStatus(data.job_id),
+        (prev) => {
+          if (!prev) return prev;
+          return {
+            ...prev,
+            status: data.status as ResearchStatusResponse["status"],
+            retry_count: data.retry_count,
+            progress: variables.approved ? Math.max(prev.progress, 25) : prev.progress,
+            error_message: null,
+          };
+        }
+      );
       void qc.invalidateQueries({
         queryKey: queryKeys.jobStatus(data.job_id),
       });

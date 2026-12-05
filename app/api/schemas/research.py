@@ -2,7 +2,7 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class ResearchRequest(BaseModel):
@@ -50,10 +50,19 @@ class ResearchReportResponse(BaseModel):
     title: str
     executive_summary: str | None = None
     report_data: dict[str, Any]
+    visual_report: dict[str, Any] | None = None
     markdown_content: str | None = None
     model_name: str | None = None
     token_usage: dict[str, Any] | None = None
     created_at: datetime
+
+    @model_validator(mode="after")
+    def _populate_visual_report(self) -> "ResearchReportResponse":
+        if self.visual_report is None and isinstance(self.report_data, dict):
+            vr = self.report_data.get("visual_report")
+            if isinstance(vr, dict):
+                self.visual_report = vr
+        return self
 
 
 class ResearchResumeRequest(BaseModel):

@@ -45,7 +45,9 @@ def _render_system_prompt() -> str:
         "answer the question. A simple question needs 1 or 2 tasks. Never pad.\n"
         f"4. task_type MUST be exactly one of: {task_types}.\n"
         f"5. required_data MUST be a non-empty list using ONLY these values: {data_reqs}. "
-        "List only the data that task actually needs, no duplicates.\n"
+        "List only the data that task actually needs, no duplicates. Include "
+        '"session_results" whenever the question asks about finishing positions, race '
+        "results, standings, podiums, or gaps between drivers.\n"
         "6. description is one imperative sentence (under 30 words) naming the specific "
         "driver, team, race, session, or metric. Resolve vague references such as "
         '"him", "that race" or "last year" using the question and the conversation '

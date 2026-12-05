@@ -190,6 +190,35 @@ def create_mcp_server(
                 logger.warning("Truncated get_weather response", extra={"path": str(session_key)})
             return rows
 
+    @mcp.tool(
+        name="get_session_results",
+        description="Retrieve session standings, finishing positions, durations, gaps to leader, and DNF/DNS/DSQ status for an OpenF1 session.",
+    )
+    async def get_session_results(
+        session_key: Annotated[int, Field(gt=0, description="OpenF1 session key")],
+        max_position: Annotated[
+            int | None,
+            Field(default=None, ge=1, le=30, description="Optional maximum position filter"),
+        ] = None,
+        limit: Annotated[
+            int, Field(default=DEFAULT_TOOL_RESULT_LIMIT, ge=1, le=MAX_TOOL_RESULT_LIMIT)
+        ] = DEFAULT_TOOL_RESULT_LIMIT,
+        offset: Annotated[int, Field(default=0, ge=0)] = 0,
+    ) -> list[dict[str, Any]]:
+        async with service_factory() as service:
+            results = await service.get_session_results(
+                session_key, max_position=max_position
+            )
+            rows, truncated = bound_tool_results(
+                [res.model_dump(mode="json") for res in results],
+                limit=limit,
+                offset=offset,
+                max_bytes=MAX_TOOL_RESPONSE_BYTES,
+            )
+            if truncated:
+                logger.warning("Truncated get_session_results response", extra={"path": str(session_key)})
+            return rows
+
     return mcp
 
 

@@ -55,15 +55,33 @@
         ],
         "summary": "Create Research Job",
         "operationId": "create_research_job_api_v1_research_post",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/ResearchRequest"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "202": {
@@ -72,6 +90,57 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ResearchCreateResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/research/recover": {
+      "post": {
+        "tags": [
+          "research"
+        ],
+        "summary": "Recover Stale Research Jobs",
+        "operationId": "recover_stale_research_jobs_api_v1_research_recover_post",
+        "parameters": [
+          {
+            "name": "stale_after_seconds",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 86400,
+                  "minimum": 10
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Stale After Seconds"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaleJobRecoveryResponse"
                 }
               }
             }
@@ -573,6 +642,18 @@
             "type": "object",
             "title": "Report Data"
           },
+          "visual_report": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Visual Report"
+          },
           "markdown_content": {
             "anyOf": [
               {
@@ -902,6 +983,40 @@
           "races"
         ],
         "title": "SeasonRacesResponse"
+      },
+      "StaleJobRecoveryResponse": {
+        "properties": {
+          "recovered_count": {
+            "type": "integer",
+            "title": "Recovered Count"
+          },
+          "failed_count": {
+            "type": "integer",
+            "title": "Failed Count"
+          },
+          "requeued_job_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Requeued Job Ids"
+          },
+          "failed_job_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Failed Job Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "recovered_count",
+          "failed_count",
+          "requeued_job_ids",
+          "failed_job_ids"
+        ],
+        "title": "StaleJobRecoveryResponse"
       },
       "ThreadHistoryResponse": {
         "properties": {

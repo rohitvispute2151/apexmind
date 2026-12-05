@@ -182,6 +182,51 @@ def _verify_claim_against_data(
             )
         return _with_status(claim, status="verified")
 
+    if endpoint == "/session_result":
+        results = retrieved_data.get("session_results") or []
+        if not results:
+            return _with_status(
+                claim,
+                status="unsupported",
+                note="Session result dataset is empty.",
+            )
+        drv = ref.get("driver_number")
+        matched_row = next(
+            (r for r in results if r.get("driver_number") == drv),
+            None,
+        )
+        if matched_row is None:
+            return _with_status(
+                claim,
+                status="conflicting",
+                note=f"No session_result record found for driver {drv}.",
+            )
+        claimed_pos = claim.supporting_data.get("position")
+        if claimed_pos is not None and matched_row.get("position") != claimed_pos:
+            return _with_status(
+                claim,
+                status="conflicting",
+                note=(
+                    f"Claimed position ({claimed_pos}) conflicts with "
+                    f"retrieved position ({matched_row.get('position')})."
+                ),
+            )
+        claimed_laps = claim.supporting_data.get("number_of_laps")
+        if (
+            claimed_laps is not None
+            and matched_row.get("number_of_laps") is not None
+            and int(claimed_laps) != int(matched_row["number_of_laps"])
+        ):
+            return _with_status(
+                claim,
+                status="conflicting",
+                note=(
+                    f"Claimed number_of_laps ({claimed_laps}) conflicts with "
+                    f"retrieved laps ({matched_row.get('number_of_laps')})."
+                ),
+            )
+        return _with_status(claim, status="verified")
+
     return _with_status(
         claim,
         status="unsupported",

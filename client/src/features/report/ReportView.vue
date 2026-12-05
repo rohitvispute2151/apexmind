@@ -77,7 +77,7 @@ const report = computed(() => reportQuery.data.value);
 
 @media (min-width: 1024px) {
   .mission-grid {
-    grid-template-columns: 268px 1fr 340px;
+    grid-template-columns: 268px 1fr auto;
   }
 }
 

@@ -276,6 +276,72 @@ class TestResearchGraph(unittest.IsolatedAsyncioTestCase):
             0.0,
         )
 
+    async def test_session_results_verifier_and_researcher(self) -> None:
+        from app.graph.analysts import race_researcher_node
+
+        retrieved = {
+            "session": {"session_key": 9662, "year": 2024, "location": "Yas Island"},
+            "fetched_endpoints": ["/sessions", "/drivers", "/session_result"],
+            "drivers": [
+                {"driver_number": 4, "name_acronym": "NOR", "team_name": "McLaren"},
+                {"driver_number": 16, "name_acronym": "LEC", "team_name": "Ferrari"},
+            ],
+            "session_results": [
+                {
+                    "session_key": 9662,
+                    "meeting_key": 1252,
+                    "driver_number": 4,
+                    "position": 1,
+                    "duration": 5193.291,
+                    "gap_to_leader": 0,
+                    "number_of_laps": 58,
+                    "dnf": False,
+                    "dns": False,
+                    "dsq": False,
+                },
+                {
+                    "session_key": 9662,
+                    "meeting_key": 1252,
+                    "driver_number": 16,
+                    "position": 2,
+                    "duration": 5207.1,
+                    "gap_to_leader": 13.809,
+                    "number_of_laps": 58,
+                    "dnf": False,
+                    "dns": False,
+                    "dsq": False,
+                },
+            ],
+            "laps": {},
+            "race_control": [],
+        }
+
+        out = await race_researcher_node(
+            {"query": "Who won the race and what was the gap?", "retrieved_data": retrieved}
+        )
+        res_claims = [
+            ClaimEvidence.model_validate(c)
+            for c in out["race_research_output"]["claims"]
+            if c["source_endpoint"] == "/session_result"
+        ]
+        self.assertGreaterEqual(len(res_claims), 2)
+        for c in res_claims:
+            checked = _verify_claim_against_data(c, retrieved)
+            self.assertEqual(checked.verification_status, "verified")
+
+        wrong_pos = ClaimEvidence(
+            claim="Driver 4 finished P3",
+            analyst="race_researcher",
+            source_endpoint="/session_result",
+            session_key=9662,
+            source_reference={"driver_number": 4},
+            supporting_data={"driver_number": 4, "position": 3},
+        )
+        self.assertEqual(
+            _verify_claim_against_data(wrong_pos, retrieved).verification_status,
+            "conflicting",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

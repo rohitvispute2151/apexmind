@@ -12,6 +12,7 @@ from app.services.openf1_schemas import (
     PitStop,
     RaceControlMessage,
     RaceSession,
+    SessionResult,
     TyreStint,
     WeatherSample,
 )
@@ -270,3 +271,18 @@ class OpenF1Service:
     async def get_weather(self, session_key: int) -> list[WeatherSample]:
         rows = await self._get("/weather", params={"session_key": session_key})
         return self._normalize_list(rows, WeatherSample)
+
+    async def get_session_results(
+        self, session_key: int, *, max_position: int | None = None
+    ) -> list[SessionResult]:
+        """Retrieve session classification, finishing positions, and gaps to leader."""
+        rows = await self._get("/session_result", params={"session_key": session_key})
+        results = self._normalize_list(rows, SessionResult)
+        if max_position is not None:
+            results = [
+                r
+                for r in results
+                if r.position is not None and r.position <= max_position
+            ]
+        results.sort(key=lambda r: (r.position is None, r.position or 999, r.driver_number))
+        return results

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, watch } from "vue";
-import { toDisplayError } from "@/api/client";
+import { computed, ref, watch } from "vue";
+import { formatUserError, toDisplayError } from "@/api/client";
 import AnswerDossier from "@/components/AnswerDossier.vue";
 import DataStateShell from "@/components/DataStateShell.vue";
 import PitWallApprovalGate from "@/components/PitWallApprovalGate.vue";
@@ -39,10 +39,16 @@ const isLivePolling = computed(
   () => job.value?.status === "queued" || job.value?.status === "running"
 );
 
+const lastRecordedKey = ref("");
+const lastSyncedComposerJobId = ref("");
+
 watch(
   job,
   (next) => {
-    if (next) {
+    if (!next) return;
+    const recordKey = `${next.job_id}|${next.thread_id}|${next.status}|${next.query}`;
+    if (recordKey !== lastRecordedKey.value) {
+      lastRecordedKey.value = recordKey;
       uiStore.recordJob({
         jobId: next.job_id,
         threadId: next.thread_id,
@@ -50,6 +56,17 @@ watch(
         status: next.status,
         createdAt: next.created_at,
       });
+    }
+    if (next.job_id !== lastSyncedComposerJobId.value) {
+      lastSyncedComposerJobId.value = next.job_id;
+      if (next.season !== null && next.season !== undefined) {
+        uiStore.setComposerContext({
+          season: next.season,
+          grandPrix: next.grand_prix ?? "",
+        });
+      } else if (next.grand_prix) {
+        uiStore.setComposerContext({ grandPrix: next.grand_prix });
+      }
     }
   },
   { immediate: true }
@@ -88,6 +105,7 @@ watch(
             <StageStrip
               :status="job.status"
               :progress="job.progress"
+              :retry-count="job.retry_count"
               :started-at="job.started_at"
               :completed-at="job.completed_at"
               :created-at="job.created_at"
@@ -107,7 +125,7 @@ watch(
               role="alert"
             >
               <p class="fault-msg">
-                {{ job.error_message ?? `Job ended with status '${job.status}'.` }}
+                {{ formatUserError(job.error_message, `Job ended with status '${job.status}'.`) }}
               </p>
               <button
                 type="button"
@@ -126,6 +144,7 @@ watch(
               :is-error="reportQuery.isError.value"
               :is-empty="!reportQuery.isLoading.value && !reportQuery.isError.value && !reportQuery.data.value"
               :is-stale="reportQuery.isStale.value"
+              hide-strip-skeleton
               :error-message="toDisplayError(reportQuery.error.value)"
               :data-updated-at="reportQuery.dataUpdatedAt.value"
               @retry="() => reportQuery.refetch()"
@@ -164,7 +183,7 @@ watch(
 
 @media (min-width: 1024px) {
   .mission-grid {
-    grid-template-columns: 268px 1fr 340px;
+    grid-template-columns: 268px 1fr auto;
   }
 }
 

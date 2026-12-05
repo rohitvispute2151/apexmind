@@ -12,6 +12,8 @@ import DispatchView from "./dispatch/DispatchView.vue";
 import JobTelemetryView from "./telemetry/JobTelemetryView.vue";
 import ReportView from "./report/ReportView.vue";
 import ThreadHistoryView from "./history/ThreadHistoryView.vue";
+import ResearchComposer from "@/components/ResearchComposer.vue";
+import StageStrip from "@/components/StageStrip.vue";
 
 function mountWithPlugins(component: unknown, props: Record<string, unknown> = {}) {
   const pinia = createPinia();
@@ -170,7 +172,7 @@ describe("ApexMind Mission Control Screens (MSW + Real Captured Payloads)", () =
     expect(wrapper.find("#composer-prompt").exists()).toBe(true);
   });
 
-  it("populates GP dropdown from backend when selecting a season and toggles PIT-WALL GATE AUTO", async () => {
+  it("populates GP dropdown from backend when selecting a season and submits selected Season and GP", async () => {
     let postedBody: Record<string, unknown> | null = null;
     server.use(
       http.get("http://localhost:8000/api/v1/research/seasons/:year/races", ({ params }) => {
@@ -220,12 +222,6 @@ describe("ApexMind Mission Control Screens (MSW + Real Captured Payloads)", () =
 
     await wrapper.find("#gp-select").setValue("Belgium");
 
-    // Toggle PIT-WALL GATE from ON to AUTO
-    const gateBtn = wrapper.find("button[aria-pressed]");
-    expect(gateBtn.text()).toContain("ON");
-    await gateBtn.trigger("click");
-    expect(gateBtn.text()).toContain("AUTO");
-
     await wrapper.find("#composer-prompt").setValue("Compare tyre wear at Spa 2023");
     await wrapper.find(".composer-shell").trigger("submit");
 
@@ -235,7 +231,139 @@ describe("ApexMind Mission Control Screens (MSW + Real Captured Payloads)", () =
     expect(postedBody).toMatchObject({
       season: 2023,
       grand_prix: "Belgium",
-      require_approval: false,
+      require_approval: true,
     });
+  });
+
+  it("keeps StageStrip at Pit-Wall Gate instead of resetting to Queued after approval", async () => {
+    const waitingId = captured.job_status_waiting_approval_200.body.job_id;
+    let approvedPolled = false;
+    server.use(
+      http.get("http://localhost:8000/api/v1/research/:jobId", () => {
+        if (approvedPolled) {
+          return HttpResponse.json({
+            ...captured.job_status_waiting_approval_200.body,
+            status: "queued",
+            progress: 25,
+            retry_count: 1,
+          });
+        }
+        return HttpResponse.json(captured.job_status_waiting_approval_200.body, {
+          status: 200,
+        });
+      }),
+      http.post("http://localhost:8000/api/v1/research/:jobId/resume", () => {
+        approvedPolled = true;
+        return HttpResponse.json(
+          {
+            job_id: waitingId,
+            thread_id: captured.job_status_waiting_approval_200.body.thread_id,
+            status: "queued",
+            retry_count: 1,
+            task_id: "resume-task-1",
+          },
+          { status: 202 }
+        );
+      })
+    );
+
+    const { wrapper, router } = mountWithPlugins(JobTelemetryView, {
+      jobId: waitingId,
+    });
+    await router.isReady();
+
+    await vi.waitFor(() => {
+      expect(wrapper.find(".btn-approve").exists()).toBe(true);
+    });
+
+    await wrapper.find(".btn-approve").trigger("click");
+
+    await vi.waitFor(() => {
+      const nodes = wrapper.findAll(".sector-node");
+      expect(nodes.at(0)?.classes()).toContain("is-done");
+      expect(nodes.at(1)?.classes()).toContain("is-done");
+      expect(nodes.at(2)?.classes()).toContain("is-active");
+    });
+
+    // Direct StageStrip verification across post-gate transitions
+    const stripWrapper = mount(StageStrip, {
+      props: {
+        status: "queued",
+        progress: 25,
+        retryCount: 1,
+        createdAt: new Date().toISOString(),
+      },
+    });
+    const nodes = stripWrapper.findAll(".sector-node");
+    expect(nodes.at(0)?.classes()).toContain("is-done");
+    expect(nodes.at(1)?.classes()).toContain("is-done");
+    expect(nodes.at(2)?.classes()).toContain("is-active");
+  });
+
+  it("remembers selected Season and Grand Prix across ResearchComposer remounts", async () => {
+    server.use(
+      http.get("http://localhost:8000/api/v1/research/seasons/:year/races", ({ params }) => {
+        const yr = Number(params.year);
+        if (yr === 2023) {
+          return HttpResponse.json({
+            year: 2023,
+            races: [
+              {
+                session_key: 9141,
+                meeting_key: 1216,
+                country_name: "Belgium",
+                location: "Spa-Francorchamps",
+                circuit_short_name: "Spa-Francorchamps",
+                value: "Belgium",
+                label: "Belgium — Spa-Francorchamps",
+                date_start: "2023-07-30T13:00:00Z",
+              },
+            ],
+          });
+        }
+        return HttpResponse.json(captured.season_races_2024_200.body, { status: 200 });
+      })
+    );
+
+    if (typeof window !== "undefined" && typeof window.localStorage?.clear === "function") {
+      window.localStorage.clear();
+    }
+    const pinia = createPinia();
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: "/", name: "dispatch", component: { template: "<div />" } },
+        { path: "/jobs/:jobId", name: "job-telemetry", component: { template: "<div />" }, props: true },
+      ],
+    });
+    await router.push("/");
+    await router.isReady();
+
+    const first = mount(ResearchComposer, {
+      global: { plugins: [pinia, [VueQueryPlugin, { queryClient }], router] },
+    });
+    await first.find("#season-select").setValue("2023");
+    await vi.waitFor(() => {
+      expect(first.findAll("#gp-select option").map((o) => o.text())).toContain(
+        "Belgium — Spa-Francorchamps"
+      );
+    });
+    await first.find("#gp-select").setValue("Belgium");
+    first.unmount();
+
+    // Remount composer (simulating route navigation) with same Pinia store
+    const second = mount(ResearchComposer, {
+      global: { plugins: [pinia, [VueQueryPlugin, { queryClient }], router] },
+    });
+    await vi.waitFor(() => {
+      const options = second.findAll("#gp-select option").map((o) => o.text());
+      expect(options).toContain("Belgium — Spa-Francorchamps");
+    });
+    expect((second.find("#season-select").element as HTMLSelectElement).value).toBe("2023");
+    expect((second.find("#gp-select").element as HTMLSelectElement).value).toBe("Belgium");
+    second.unmount();
   });
 });

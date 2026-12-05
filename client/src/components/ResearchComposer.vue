@@ -22,20 +22,54 @@ const router = useRouter();
 const uiStore = useUiStore();
 const createMutation = useCreateResearchMutation();
 
-const query = ref("");
-const season = ref<number>(2024);
-const grandPrix = ref<string>("");
-const requireApproval = ref(true);
+const query = ref(uiStore.composerDraft || "");
+const promptInputRef = ref<HTMLElement | null>(null);
+
+watch(
+  () => uiStore.composerDraft,
+  (nextDraft) => {
+    if (!nextDraft) return;
+    query.value = nextDraft;
+    uiStore.composerDraft = "";
+    promptInputRef.value?.focus();
+  }
+);
+const season = computed<number>({
+  get: () => uiStore.composerSeason,
+  set: (val) => uiStore.setComposerContext({ season: val }),
+});
+const grandPrix = computed<string>({
+  get: () => uiStore.composerGrandPrix,
+  set: (val) => uiStore.setComposerContext({ grandPrix: val }),
+});
+const requireApproval = computed<boolean>({
+  get: () => uiStore.composerRequireApproval,
+  set: (val) => uiStore.setComposerContext({ requireApproval: val }),
+});
 const composerError = ref<string | null>(null);
 
 const SEASONS = [2023, 2024, 2025, 2026];
 
 const seasonRacesQuery = useSeasonRacesQuery(season);
 const races = computed(() => seasonRacesQuery.data.value?.races ?? []);
+const pendingSeasonSwitch = ref(false);
+
+watch(season, () => {
+  pendingSeasonSwitch.value = true;
+});
 
 watch(races, (nextRaces) => {
-  if (!grandPrix.value) return;
+  if (
+    !pendingSeasonSwitch.value ||
+    !grandPrix.value ||
+    !seasonRacesQuery.isSuccess.value ||
+    seasonRacesQuery.data.value?.year !== season.value ||
+    nextRaces.length === 0
+  ) {
+    return;
+  }
   const stillExists = nextRaces.some((r) => r.value === grandPrix.value);
+  pendingSeasonSwitch.value = false;
   if (!stillExists) {
     grandPrix.value = "";
   }
@@ -93,6 +127,7 @@ async function submitPrompt(): Promise<void> {
     <label for="composer-prompt" class="sr-only">F1 research question</label>
     <textarea
       id="composer-prompt"
+      ref="promptInputRef"
       v-model="query"
       :rows="compact ? 2 : 3"
       class="composer-input"
@@ -126,15 +161,31 @@ async function submitPrompt(): Promise<void> {
             class="chip-select gp-select"
             :disabled="seasonRacesQuery.isLoading.value"
           >
-            <option v-if="seasonRacesQuery.isLoading.value" value="">
-              Loading races…
-            </option>
-            <option v-else-if="seasonRacesQuery.isError.value" value="">
-              Any Grand Prix (offline)
-            </option>
+            <template v-if="seasonRacesQuery.isLoading.value">
+              <option value="">
+                Loading races…
+              </option>
+              <option v-if="grandPrix" :value="grandPrix">
+                {{ grandPrix }}
+              </option>
+            </template>
+            <template v-else-if="seasonRacesQuery.isError.value">
+              <option value="">
+                Any Grand Prix (offline)
+              </option>
+              <option v-if="grandPrix" :value="grandPrix">
+                {{ grandPrix }}
+              </option>
+            </template>
             <template v-else>
               <option value="">
                 {{ races.length > 0 ? "Any Grand Prix" : "No races found" }}
+              </option>
+              <option
+                v-if="grandPrix && !races.some((r) => r.value === grandPrix)"
+                :value="grandPrix"
+              >
+                {{ grandPrix }}
               </option>
               <option
                 v-for="race in races"

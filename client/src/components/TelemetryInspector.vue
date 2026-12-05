@@ -76,149 +76,200 @@ const formattedRaw = computed(() => {
 <template>
   <aside
     class="inspector-pane"
-    :class="{ 'mobile-open': uiStore.mobileInspectorOpen }"
+    :class="{
+      'mobile-open': uiStore.mobileInspectorOpen,
+      'is-collapsed': uiStore.inspectorCollapsed && !uiStore.mobileInspectorOpen,
+    }"
     aria-label="Telemetry and source inspector"
   >
-    <div class="inspector-head">
-      <div class="transport-status tabular-nums" :class="`tr-${transportLabel.toLowerCase().replace(/\s+/g, '-')}`">
-        <span>{{ transportLabel }}</span>
-        <span v-if="lastUpdatedAt" class="sync-time">
-          {{ new Date(lastUpdatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) }}
+    <template v-if="uiStore.inspectorCollapsed && !uiStore.mobileInspectorOpen">
+      <button
+        type="button"
+        class="collapsed-rail-btn"
+        aria-label="Expand telemetry inspector"
+        :aria-expanded="false"
+        title="Expand inspector"
+        @click="uiStore.toggleInspectorCollapsed()"
+      >
+        <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+          <path
+            d="M10.5 3.5 L6 8 L10.5 12.5"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.6"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </svg>
+        <span class="collapsed-rail-label tabular-nums">
+          {{ transportLabel }} · SOURCES ({{ evidenceList.length }})
         </span>
+      </button>
+    </template>
+
+    <template v-else>
+      <div class="inspector-head">
+        <div class="transport-status tabular-nums" :class="`tr-${transportLabel.toLowerCase().replace(/\s+/g, '-')}`">
+          <span>{{ transportLabel }}</span>
+          <span v-if="lastUpdatedAt" class="sync-time">
+            {{ new Date(lastUpdatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) }}
+          </span>
+        </div>
+        <div class="head-actions">
+          <button
+            type="button"
+            class="inspector-collapse-btn"
+            aria-label="Collapse telemetry inspector"
+            :aria-expanded="true"
+            title="Collapse inspector"
+            @click="uiStore.toggleInspectorCollapsed()"
+          >
+            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+              <path
+                d="M5.5 3.5 L10 8 L5.5 12.5"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.6"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+          </button>
+          <button
+            type="button"
+            class="inspector-close"
+            aria-label="Close inspector"
+            @click="uiStore.mobileInspectorOpen = false"
+          >
+            ×
+          </button>
+        </div>
       </div>
-      <button
-        type="button"
-        class="inspector-close"
-        aria-label="Close inspector"
-        @click="uiStore.mobileInspectorOpen = false"
-      >
-        ×
-      </button>
-    </div>
 
-    <div class="tab-bar" role="tablist">
-      <button
-        type="button"
-        role="tab"
-        class="tab-btn"
-        :aria-selected="uiStore.inspectorTab === 'evidence'"
-        @click="uiStore.inspectorTab = 'evidence'"
-      >
-        Sources ({{ evidenceList.length }})
-      </button>
-      <button
-        type="button"
-        role="tab"
-        class="tab-btn"
-        :aria-selected="uiStore.inspectorTab === 'telemetry'"
-        @click="uiStore.inspectorTab = 'telemetry'"
-      >
-        Telemetry
-      </button>
-      <button
-        type="button"
-        role="tab"
-        class="tab-btn"
-        :aria-selected="uiStore.inspectorTab === 'raw'"
-        @click="uiStore.inspectorTab = 'raw'"
-      >
-        Raw
-      </button>
-    </div>
-
-    <!-- Tab 1: Virtualized Evidence & Sources -->
-    <div v-if="uiStore.inspectorTab === 'evidence'" class="inspector-body">
-      <div class="filter-row">
-        <label for="inspector-ev-search" class="sr-only">Filter sources</label>
-        <input
-          id="inspector-ev-search"
-          v-model="evidenceFilter"
-          type="search"
-          class="insp-input"
-          placeholder="Filter evidence claims..."
-        />
+      <div class="tab-bar" role="tablist">
         <button
-          v-if="uiStore.highlightedEndpoint"
           type="button"
-          class="clear-chip tabular-nums"
-          @click="uiStore.highlightedEndpoint = null"
+          role="tab"
+          class="tab-btn"
+          :aria-selected="uiStore.inspectorTab === 'evidence'"
+          @click="uiStore.inspectorTab = 'evidence'"
         >
-          {{ uiStore.highlightedEndpoint }} ×
+          Sources ({{ evidenceList.length }})
+        </button>
+        <button
+          type="button"
+          role="tab"
+          class="tab-btn"
+          :aria-selected="uiStore.inspectorTab === 'telemetry'"
+          @click="uiStore.inspectorTab = 'telemetry'"
+        >
+          Telemetry
+        </button>
+        <button
+          type="button"
+          role="tab"
+          class="tab-btn"
+          :aria-selected="uiStore.inspectorTab === 'raw'"
+          @click="uiStore.inspectorTab = 'raw'"
+        >
+          Raw
         </button>
       </div>
 
-      <p v-if="evidenceList.length === 0" class="insp-empty">
-        Verified evidence claims will appear here once the research report completes.
-      </p>
-
-      <div
-        v-else
-        ref="virtualRef"
-        class="virtual-box"
-        tabindex="0"
-        role="region"
-        aria-label="Evidence source list"
-      >
-        <div class="virtual-inner" :style="{ height: `${totalHeight}px` }">
-          <div
-            v-for="{ vRow, item } in virtualRows"
-            :key="String(vRow.key)"
-            class="ev-card"
-            :style="{
-              transform: `translateY(${vRow.start}px)`,
-              height: `${vRow.size}px`,
-            }"
+      <!-- Tab 1: Virtualized Evidence & Sources -->
+      <div v-if="uiStore.inspectorTab === 'evidence'" class="inspector-body">
+        <div class="filter-row">
+          <label for="inspector-ev-search" class="sr-only">Filter sources</label>
+          <input
+            id="inspector-ev-search"
+            v-model="evidenceFilter"
+            type="search"
+            class="insp-input"
+            placeholder="Filter evidence claims..."
+          />
+          <button
+            v-if="uiStore.highlightedEndpoint"
+            type="button"
+            class="clear-chip tabular-nums"
+            @click="uiStore.highlightedEndpoint = null"
           >
-            <template v-if="item">
-              <div class="ev-card-top tabular-nums">
-                <span class="ev-ep">{{ item.source_name }}:{{ item.source_endpoint }}</span>
-                <span class="ev-conf">{{ (item.confidence * 100).toFixed(0) }}%</span>
-              </div>
-              <p class="ev-claim">{{ item.claim }}</p>
-              <div class="ev-ref tabular-nums">{{ item.analyst }} · {{ item.verification_status }}</div>
-            </template>
+            {{ uiStore.highlightedEndpoint }} ×
+          </button>
+        </div>
+
+        <p v-if="evidenceList.length === 0" class="insp-empty">
+          Verified evidence claims will appear here once the research report completes.
+        </p>
+
+        <div
+          v-else
+          ref="virtualRef"
+          class="virtual-box"
+          tabindex="0"
+          role="region"
+          aria-label="Evidence source list"
+        >
+          <div class="virtual-inner" :style="{ height: `${totalHeight}px` }">
+            <div
+              v-for="{ vRow, item } in virtualRows"
+              :key="String(vRow.key)"
+              class="ev-card"
+              :style="{
+                transform: `translateY(${vRow.start}px)`,
+                height: `${vRow.size}px`,
+              }"
+            >
+              <template v-if="item">
+                <div class="ev-card-top tabular-nums">
+                  <span class="ev-ep">{{ item.source_name }}:{{ item.source_endpoint }}</span>
+                  <span class="ev-conf">{{ (item.confidence * 100).toFixed(0) }}%</span>
+                </div>
+                <p class="ev-claim">{{ item.claim }}</p>
+                <div class="ev-ref tabular-nums">{{ item.analyst }} · {{ item.verification_status }}</div>
+              </template>
+            </div>
           </div>
         </div>
       </div>
-    </div>
 
-    <!-- Tab 2: Job Telemetry -->
-    <div v-else-if="uiStore.inspectorTab === 'telemetry'" class="inspector-body">
-      <p v-if="!job" class="insp-empty">Select or dispatch a job to inspect live telemetry.</p>
-      <dl v-else class="tel-list tabular-nums">
-        <div class="tel-row"><dt>Job ID</dt><dd>{{ job.job_id }}</dd></div>
-        <div class="tel-row"><dt>Thread ID</dt><dd>{{ job.thread_id }}</dd></div>
-        <div class="tel-row"><dt>Status</dt><dd>{{ job.status }}</dd></div>
-        <div class="tel-row"><dt>Progress</dt><dd>{{ job.progress }}%</dd></div>
-        <div class="tel-row"><dt>Season</dt><dd>{{ job.season ?? "—" }}</dd></div>
-        <div class="tel-row"><dt>Grand Prix</dt><dd>{{ job.grand_prix ?? "—" }}</dd></div>
-        <div class="tel-row"><dt>Retries</dt><dd>{{ job.retry_count }}</dd></div>
-        <div class="tel-row"><dt>Updated</dt><dd>{{ new Date(job.updated_at).toLocaleString() }}</dd></div>
-      </dl>
-    </div>
-
-    <!-- Tab 3: Raw JSON / Markdown -->
-    <div v-else class="inspector-body">
-      <div class="raw-toggle">
-        <button
-          type="button"
-          class="clear-chip"
-          :class="{ active: rawMode === 'json' }"
-          @click="rawMode = 'json'"
-        >
-          JSON
-        </button>
-        <button
-          type="button"
-          class="clear-chip"
-          :class="{ active: rawMode === 'markdown' }"
-          @click="rawMode = 'markdown'"
-        >
-          Markdown
-        </button>
+      <!-- Tab 2: Job Telemetry -->
+      <div v-else-if="uiStore.inspectorTab === 'telemetry'" class="inspector-body">
+        <p v-if="!job" class="insp-empty">Select or dispatch a job to inspect live telemetry.</p>
+        <dl v-else class="tel-list tabular-nums">
+          <div class="tel-row"><dt>Job ID</dt><dd>{{ job.job_id }}</dd></div>
+          <div class="tel-row"><dt>Thread ID</dt><dd>{{ job.thread_id }}</dd></div>
+          <div class="tel-row"><dt>Status</dt><dd>{{ job.status }}</dd></div>
+          <div class="tel-row"><dt>Progress</dt><dd>{{ job.progress }}%</dd></div>
+          <div class="tel-row"><dt>Season</dt><dd>{{ job.season ?? "—" }}</dd></div>
+          <div class="tel-row"><dt>Grand Prix</dt><dd>{{ job.grand_prix ?? "—" }}</dd></div>
+          <div class="tel-row"><dt>Retries</dt><dd>{{ job.retry_count }}</dd></div>
+          <div class="tel-row"><dt>Updated</dt><dd>{{ new Date(job.updated_at).toLocaleString() }}</dd></div>
+        </dl>
       </div>
-      <pre class="raw-pre tabular-nums">{{ formattedRaw }}</pre>
-    </div>
+
+      <!-- Tab 3: Raw JSON / Markdown -->
+      <div v-else class="inspector-body">
+        <div class="raw-toggle">
+          <button
+            type="button"
+            class="clear-chip"
+            :class="{ active: rawMode === 'json' }"
+            @click="rawMode = 'json'"
+          >
+            JSON
+          </button>
+          <button
+            type="button"
+            class="clear-chip"
+            :class="{ active: rawMode === 'markdown' }"
+            @click="rawMode = 'markdown'"
+          >
+            Markdown
+          </button>
+        </div>
+        <pre class="raw-pre tabular-nums">{{ formattedRaw }}</pre>
+      </div>
+    </template>
   </aside>
 </template>
 
@@ -249,6 +300,70 @@ const formattedRaw = computed(() => {
     display: flex;
     position: static;
     height: auto;
+    width: 340px;
+    transition: width var(--motion-base) var(--ease-telemetry);
+  }
+
+  .inspector-pane.is-collapsed {
+    width: 44px;
+  }
+}
+
+.collapsed-rail-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  height: 100%;
+  padding: var(--space-3) var(--space-1);
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.collapsed-rail-btn:hover {
+  color: var(--accent-live);
+  background: var(--bg-row-alt);
+}
+
+.collapsed-rail-label {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  font-size: var(--text-2xs);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+.head-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.inspector-collapse-btn {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.inspector-collapse-btn:hover {
+  color: var(--accent-live);
+  border-color: var(--border-luminous);
+}
+
+@media (min-width: 1024px) {
+  .inspector-collapse-btn {
+    display: inline-flex;
   }
 }
 

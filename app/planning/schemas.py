@@ -13,6 +13,7 @@ TaskType = Literal[
 
 DataRequirement = Literal[
     "session",
+    "session_results",
     "drivers",
     "laps",
     "stints",
@@ -32,6 +33,7 @@ ALLOWED_TASK_TYPES: tuple[str, ...] = (
 
 ALLOWED_DATA_REQUIREMENTS: tuple[str, ...] = (
     "session",
+    "session_results",
     "drivers",
     "laps",
     "stints",
@@ -42,6 +44,7 @@ ALLOWED_DATA_REQUIREMENTS: tuple[str, ...] = (
 
 DATA_TO_MCP_TOOL: dict[str, str] = {
     "session": "find_race_session",
+    "session_results": "get_session_results",
     "drivers": "get_session_drivers",
     "laps": "get_driver_laps",
     "stints": "get_stints",

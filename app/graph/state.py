@@ -36,5 +36,6 @@ class ResearchGraphState(TypedDict, total=False):
     max_iterations: int
     max_research_passes: int
 
-    # Final synthesized report
+    # Final synthesized report & optional visual briefing
     final_report: dict[str, Any]
+    visual_report: dict[str, Any] | None

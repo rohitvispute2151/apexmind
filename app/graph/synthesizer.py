@@ -95,12 +95,24 @@ async def synthesize_report_node(state: ResearchGraphState) -> dict[str, Any]:
         f"- [{ev.source_name}:{ev.source_endpoint}] (session={ev.session_key}, confidence={ev.confidence:.2f}) {ev.claim}"
         for ev in verification.verified_claims
     ]
+    classification_lines = [
+        ev.claim
+        for ev in verification.verified_claims
+        if ev.source_endpoint == "/session_result"
+    ]
     markdown_sections = [
         f"# {title}",
         "## Executive Summary",
         executive_summary,
         "## Race Context",
         "\n".join(f"- {item}" for item in race_findings),
+    ]
+    if classification_lines:
+        markdown_sections += [
+            "## Final Session Classification",
+            "\n".join(f"- {item}" for item in classification_lines),
+        ]
+    markdown_sections += [
         "## Team Strategy Comparison",
         "\n".join(f"- {item}" for item in strategy_findings),
         "## Tyre and Stint Analysis",

@@ -70,6 +70,36 @@ def _mock_openf1_factory(*, fail_timeout: bool = False):
                     }
                 ],
             )
+        if path == "/v1/session_result":
+            return httpx.Response(
+                200,
+                json=[
+                    {
+                        "session_key": 9662,
+                        "meeting_key": 1252,
+                        "driver_number": 4,
+                        "position": 1,
+                        "duration": 5193.291,
+                        "gap_to_leader": 0,
+                        "number_of_laps": 58,
+                        "dnf": False,
+                        "dns": False,
+                        "dsq": False,
+                    },
+                    {
+                        "session_key": 9662,
+                        "meeting_key": 1252,
+                        "driver_number": 55,
+                        "position": 2,
+                        "duration": 5199.12,
+                        "gap_to_leader": 5.829,
+                        "number_of_laps": 58,
+                        "dnf": False,
+                        "dns": False,
+                        "dsq": False,
+                    },
+                ],
+            )
         return httpx.Response(200, json=[])
 
     def factory() -> OpenF1Service:
@@ -117,6 +147,7 @@ class TestMCPIntegration(unittest.IsolatedAsyncioTestCase):
                     "get_pit_stops",
                     "get_race_control_messages",
                     "get_weather",
+                    "get_session_results",
                 },
             )
 
@@ -134,6 +165,15 @@ class TestMCPIntegration(unittest.IsolatedAsyncioTestCase):
             self.assertIsInstance(stints[0], TyreStint)
             self.assertEqual(stints[0].compound, "MEDIUM")
 
+            results = await client.get_session_results(9662)
+            self.assertEqual(len(results), 2)
+            self.assertEqual(results[0].position, 1)
+            self.assertEqual(results[1].gap_to_leader, 5.829)
+
+            top1 = await client.get_session_results(9662, max_position=1)
+            self.assertEqual(len(top1), 1)
+            self.assertEqual(top1[0].driver_number, 4)
+
     async def test_client_rejects_invalid_arguments_and_unknown_tools(self) -> None:
         async with _connected_mcp_client() as client:
             await client.discover_tools()
@@ -146,6 +186,9 @@ class TestMCPIntegration(unittest.IsolatedAsyncioTestCase):
 
             with self.assertRaises(MCPValidationError):
                 await client.call_tool("get_stints", {"session_key": -5, "driver_number": 4})
+
+            with self.assertRaises(MCPValidationError):
+                await client.call_tool("get_session_results", {"session_key": 9662, "max_position": 0})
 
     async def test_client_handles_tool_errors_and_connection_failures(self) -> None:
         async with _connected_mcp_client(fail_timeout=True) as client:

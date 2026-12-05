@@ -2,13 +2,21 @@
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import type { JobStatus } from "@/api/schemas";
 
-const props = defineProps<{
-  status: JobStatus;
-  progress: number;
-  startedAt?: string | null;
-  completedAt?: string | null;
-  createdAt: string;
-}>();
+const props = withDefaults(
+  defineProps<{
+    status: JobStatus;
+    progress: number;
+    retryCount?: number;
+    startedAt?: string | null;
+    completedAt?: string | null;
+    createdAt: string;
+  }>(),
+  {
+    retryCount: 0,
+    startedAt: null,
+    completedAt: null,
+  }
+);
 
 const nowMs = ref(Date.now());
 let timerId: ReturnType<typeof setInterval> | null = null;
@@ -48,8 +56,12 @@ const stages = computed<StageItem[]>(() => {
   const p = props.progress;
 
   let activeIdx = 0;
-  if (st === "queued") activeIdx = 0;
-  else if (st === "waiting_for_approval") activeIdx = 2;
+  if (st === "queued") {
+    if (p >= 65) activeIdx = 4;
+    else if (p >= 25) activeIdx = 2;
+    else if (props.retryCount > 0 && p >= 10) activeIdx = 1;
+    else activeIdx = 0;
+  } else if (st === "waiting_for_approval") activeIdx = 2;
   else if (st === "completed") activeIdx = 5;
   else if (st === "running") {
     if (p < 25) activeIdx = 1;
@@ -161,7 +173,10 @@ const stages = computed<StageItem[]>(() => {
   border-radius: var(--radius-sm);
   border: 1px solid var(--border-hairline);
   background: var(--bg-row-alt);
-  transition: border-color var(--motion-base) var(--ease-telemetry);
+  transition:
+    border-color var(--motion-base) var(--ease-telemetry),
+    background-color var(--motion-base) var(--ease-telemetry),
+    box-shadow var(--motion-base) var(--ease-telemetry);
 }
 
 .node-top {
@@ -182,7 +197,7 @@ const stages = computed<StageItem[]>(() => {
   height: 2px;
   background: var(--border-hairline);
   transform-origin: left center;
-  transition: transform var(--motion-trace) var(--ease-telemetry);
+  transition: background-color var(--motion-base) var(--ease-telemetry);
 }
 
 .trace-line.filled {

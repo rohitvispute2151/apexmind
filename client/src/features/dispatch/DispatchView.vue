@@ -55,7 +55,7 @@ const uiStore = useUiStore();
 
 @media (min-width: 1024px) {
   .mission-grid {
-    grid-template-columns: 268px 1fr 340px;
+    grid-template-columns: 268px 1fr auto;
   }
 }
 

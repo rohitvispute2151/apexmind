@@ -32,6 +32,27 @@ def build_fallback_plan(
     lowered = query.lower()
     tasks: list[RawPlannedTask] = []
 
+    if any(
+        word in lowered
+        for word in (
+            "result",
+            "winner",
+            "won",
+            "gap",
+            "finish",
+            "position",
+            "podium",
+            "standing",
+            "classification",
+        )
+    ):
+        tasks.append(
+            RawPlannedTask(
+                task_type="driver_comparison",
+                description="Retrieve official session classification, positions, and gaps",
+                required_data=["session_results", "drivers"],
+            )
+        )
     if any(word in lowered for word in ("pit", "strategy", "undercut", "overcut")):
         tasks.append(
             RawPlannedTask(

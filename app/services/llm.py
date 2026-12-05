@@ -100,7 +100,9 @@ class LLMService:
         self.fallback_provider = (
             fallback_provider
             if fallback_provider is not None
-            else (cfg.llm_fallback_provider.lower() if cfg.llm_fallback_provider else None)
+            else (
+                cfg.llm_fallback_provider.lower() if cfg.llm_fallback_provider else None
+            )
         )
         self.fallback_model = fallback_model or cfg.llm_fallback_model
         self.fallback_api_key = (
@@ -108,8 +110,8 @@ class LLMService:
             if fallback_api_key is not None
             else (cfg.groq_api_key.get_secret_value() if cfg.groq_api_key else None)
         )
-        default_fallback_url = (
-            DEFAULT_BASE_URLS.get(self.fallback_provider or "", cfg.groq_base_url)
+        default_fallback_url = DEFAULT_BASE_URLS.get(
+            self.fallback_provider or "", cfg.groq_base_url
         )
         self.fallback_base_url = (fallback_base_url or default_fallback_url).rstrip("/")
 
@@ -172,8 +174,13 @@ class LLMService:
         try:
             return response_schema.model_validate(payload)
         except ValidationError as exc:
+            summary_items = [
+                f"{'.'.join(str(part) for part in err.get('loc', ())) or 'root'}: {err.get('msg', 'invalid')}"
+                for err in exc.errors()[:5]
+            ]
             raise LLMResponseFormatError(
-                f"LLM output failed schema validation: {exc}"
+                f"LLM output failed schema validation ({exc.error_count()} issue(s)): "
+                + "; ".join(summary_items)
             ) from exc
 
     async def complete_json(
@@ -182,13 +189,24 @@ class LLMService:
         system_prompt: str,
         user_prompt: str,
         response_schema: type[SchemaT],
+        model: str | None = None,
+        temperature: float | None = None,
+        max_tokens: int | None = None,
+        timeout_seconds: float | None = None,
     ) -> SchemaT:
         """Send a prompt to primary LLM (Gemini) with automatic fallback (Groq)."""
         primary = _ProviderTarget(
             provider=self.provider,
-            model=self.model,
+            model=model or self.model,
             api_key=self.api_key,
             base_url=self.base_url,
+        )
+        effective_temperature = (
+            temperature if temperature is not None else self.temperature
+        )
+        effective_max_tokens = max_tokens if max_tokens is not None else self.max_tokens
+        effective_timeout = (
+            timeout_seconds if timeout_seconds is not None else self.timeout_seconds
         )
         fallback = (
             _ProviderTarget(
@@ -215,6 +233,9 @@ class LLMService:
                     system_prompt=system_prompt,
                     user_prompt=user_prompt,
                     json_schema=json_schema,
+                    temperature=effective_temperature,
+                    max_tokens=effective_max_tokens,
+                    timeout_seconds=effective_timeout,
                 )
                 return self._parse_and_validate(raw_content, response_schema)
             except LLMError as exc:
@@ -229,6 +250,9 @@ class LLMService:
                     system_prompt=system_prompt,
                     user_prompt=user_prompt,
                     json_schema=json_schema,
+                    temperature=effective_temperature,
+                    max_tokens=effective_max_tokens,
+                    timeout_seconds=effective_timeout,
                 )
                 return self._parse_and_validate(raw_content, response_schema)
 
@@ -242,6 +266,9 @@ class LLMService:
             system_prompt=system_prompt,
             user_prompt=user_prompt,
             json_schema=json_schema,
+            temperature=effective_temperature,
+            max_tokens=effective_max_tokens,
+            timeout_seconds=effective_timeout,
         )
         return self._parse_and_validate(raw_content, response_schema)
 
@@ -262,6 +289,9 @@ class LLMService:
         system_prompt: str,
         user_prompt: str,
         json_schema: dict[str, Any],
+        temperature: float | None = None,
+        max_tokens: int | None = None,
+        timeout_seconds: float | None = None,
     ) -> str:
         """Invoke a provider target with exponential backoff + jitter on transient errors."""
         for attempt in range(self.retry_policy.max_retries + 1):
@@ -271,6 +301,9 @@ class LLMService:
                     system_prompt=system_prompt,
                     user_prompt=user_prompt,
                     json_schema=json_schema,
+                    temperature=temperature,
+                    max_tokens=max_tokens,
+                    timeout_seconds=timeout_seconds,
                 )
             except LLMError as exc:
                 if (
@@ -297,12 +330,18 @@ class LLMService:
         system_prompt: str,
         user_prompt: str,
         json_schema: dict[str, Any],
+        temperature: float | None = None,
+        max_tokens: int | None = None,
+        timeout_seconds: float | None = None,
     ) -> str:
         if target.provider == "gemini":
             return await self._call_gemini(
                 target=target,
                 system_prompt=system_prompt,
                 user_prompt=user_prompt,
+                temperature=temperature,
+                max_tokens=max_tokens,
+                timeout_seconds=timeout_seconds,
             )
         if target.provider in {"groq", "openai", "openai_compatible"}:
             return await self._call_openai_compatible(
@@ -310,6 +349,9 @@ class LLMService:
                 system_prompt=system_prompt,
                 user_prompt=user_prompt,
                 json_schema=json_schema,
+                temperature=temperature,
+                max_tokens=max_tokens,
+                timeout_seconds=timeout_seconds,
             )
         raise LLMConfigurationError(f"Unsupported LLM provider: '{target.provider}'")
 
@@ -320,6 +362,9 @@ class LLMService:
         system_prompt: str,
         user_prompt: str,
         json_schema: dict[str, Any],
+        temperature: float | None = None,
+        max_tokens: int | None = None,
+        timeout_seconds: float | None = None,
     ) -> str:
         url = f"{target.base_url}/chat/completions"
         headers = {
@@ -340,15 +385,17 @@ class LLMService:
         )
         body: dict[str, Any] = {
             "model": target.model,
-            "temperature": self.temperature,
-            "max_tokens": self.max_tokens,
+            "temperature": temperature if temperature is not None else self.temperature,
+            "max_tokens": max_tokens if max_tokens is not None else self.max_tokens,
             "response_format": response_format,
             "messages": [
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": user_prompt},
             ],
         }
-        data = await self._post_json(url, headers=headers, body=body)
+        data = await self._post_json(
+            url, headers=headers, body=body, timeout_seconds=timeout_seconds
+        )
         try:
             return data["choices"][0]["message"]["content"]
         except (KeyError, IndexError, TypeError) as exc:
@@ -362,6 +409,9 @@ class LLMService:
         target: _ProviderTarget,
         system_prompt: str,
         user_prompt: str,
+        temperature: float | None = None,
+        max_tokens: int | None = None,
+        timeout_seconds: float | None = None,
     ) -> str:
         url = (
             f"{target.base_url}/models/{target.model}:generateContent"
@@ -372,12 +422,18 @@ class LLMService:
             "systemInstruction": {"parts": [{"text": system_prompt}]},
             "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],
             "generationConfig": {
-                "temperature": self.temperature,
-                "maxOutputTokens": self.max_tokens,
+                "temperature": (
+                    temperature if temperature is not None else self.temperature
+                ),
+                "maxOutputTokens": (
+                    max_tokens if max_tokens is not None else self.max_tokens
+                ),
                 "responseMimeType": "application/json",
             },
         }
-        data = await self._post_json(url, headers=headers, body=body)
+        data = await self._post_json(
+            url, headers=headers, body=body, timeout_seconds=timeout_seconds
+        )
         try:
             return data["candidates"][0]["content"]["parts"][0]["text"]
         except (KeyError, IndexError, TypeError) as exc:
@@ -386,25 +442,31 @@ class LLMService:
             ) from exc
 
     async def _post_json(
-        self, url: str, *, headers: dict[str, str], body: dict[str, Any]
+        self,
+        url: str,
+        *,
+        headers: dict[str, str],
+        body: dict[str, Any],
+        timeout_seconds: float | None = None,
     ) -> dict[str, Any]:
+        effective_timeout = (
+            timeout_seconds if timeout_seconds is not None else self.timeout_seconds
+        )
         try:
             response = await asyncio.wait_for(
                 self._client.post(url, headers=headers, json=body),
-                timeout=self.timeout_seconds,
+                timeout=effective_timeout,
             )
         except (TimeoutError, asyncio.TimeoutError, httpx.TimeoutException) as exc:
             raise LLMTimeoutError(
-                f"LLM API request timed out after {self.timeout_seconds:.1f}s"
+                f"LLM API request timed out after {effective_timeout:.1f}s"
             ) from exc
         except httpx.HTTPError as exc:
             raise LLMError(f"LLM transport error: {exc}") from exc
 
         retry_after = response.headers.get("Retry-After")
         if response.status_code == 429:
-            raise LLMRateLimitError(
-                429, response.text[:300], retry_after=retry_after
-            )
+            raise LLMRateLimitError(429, response.text[:300], retry_after=retry_after)
         if response.status_code >= 400:
             raise LLMHTTPError(
                 response.status_code, response.text[:300], retry_after=retry_after

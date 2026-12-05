@@ -54,10 +54,46 @@ export function safeSignal(signal?: AbortSignal): AbortSignal | undefined {
   }
 }
 
+export function formatUserError(
+  raw: string | null | undefined,
+  fallback = "An unexpected error occurred. Please try again."
+): string {
+  if (!raw) return fallback;
+  const normalized = raw.replace(/\s+/g, " ").trim();
+  if (!normalized) return fallback;
+
+  if (/errors\.pydantic\.dev|validation errors? for VisualNarrative|schema\/JSON validation|\[type=/i.test(normalized)) {
+    return "Visual briefing could not be formatted cleanly; showing verified dossier.";
+  }
+  if (/grounding validation failed/i.test(normalized)) {
+    return "Visual briefing failed grounding verification; showing verified dossier.";
+  }
+  if (/Contract validation failed/i.test(normalized)) {
+    return "Received an unexpected response format from the server.";
+  }
+  if (/Failed to fetch|NetworkError|ECONNREFUSED|Load failed/i.test(normalized)) {
+    return "Unable to reach the ApexMind backend. Please check your connection.";
+  }
+  if (/Traceback \(most recent call last\)|File "[^"]+", line \d+/i.test(normalized)) {
+    const beforeTrace = normalized.split(/Traceback \(most recent call last\)/i)[0]?.trim();
+    if (beforeTrace && beforeTrace.length >= 3 && beforeTrace.length <= 160) {
+      return beforeTrace;
+    }
+    return fallback;
+  }
+  if (/timed out|timeout/i.test(normalized) && normalized.length > 120) {
+    return "The operation timed out. Please retry.";
+  }
+  if (normalized.length > 180) {
+    return `${normalized.slice(0, 177).trimEnd()}…`;
+  }
+  return normalized;
+}
+
 export function toDisplayError(err: unknown): string | undefined {
   if (err == null) return undefined;
-  if (err instanceof Error) return err.message;
-  return String(err);
+  if (err instanceof Error) return formatUserError(err.message);
+  return formatUserError(String(err));
 }
 
 export function validateWithZod<T>(

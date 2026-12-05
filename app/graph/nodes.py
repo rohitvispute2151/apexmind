@@ -217,6 +217,20 @@ async def run_retrieve_data_node(
             )
             retrieved["target_driver_numbers"] = target_drivers
 
+            if (
+                "get_session_results" in allowed_tools
+                and "session_results" not in retrieved
+                and hasattr(client, "get_session_results")
+            ):
+                try:
+                    results = await client.get_session_results(session_key)
+                    retrieved["session_results"] = [
+                        r.model_dump(mode="json") for r in results
+                    ]
+                    fetched_endpoints.add("/session_result")
+                except MCPClientError as exc:
+                    errors.append(f"get_session_results failed: {exc}")
+
             if "get_driver_laps" in allowed_tools and "laps" not in retrieved:
                 laps_by_driver: dict[str, list[dict[str, Any]]] = {}
                 for drv in target_drivers:

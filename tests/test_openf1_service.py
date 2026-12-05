@@ -291,6 +291,63 @@ class TestOpenF1Service(unittest.IsolatedAsyncioTestCase):
         finally:
             await service._client.aclose()
 
+    async def test_get_session_results_race_and_qualifying_shapes(self) -> None:
+        from app.services.openf1_schemas import SessionResult
+
+        captured_urls: list[str] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            captured_urls.append(str(request.url))
+            if request.url.path == "/v1/session_result":
+                return httpx.Response(
+                    200,
+                    json=[
+                        {
+                            "session_key": 7782,
+                            "meeting_key": 1141,
+                            "driver_number": 1,
+                            "position": 1,
+                            "duration": 5432.123,
+                            "gap_to_leader": 0,
+                            "number_of_laps": 57,
+                            "dnf": False,
+                            "dns": False,
+                            "dsq": False,
+                        },
+                        {
+                            "session_key": 7782,
+                            "meeting_key": 1141,
+                            "driver_number": 20,
+                            "position": 18,
+                            "duration": [91.2, None, None],
+                            "gap_to_leader": "+1 LAP",
+                            "number_of_laps": 56,
+                            "dnf": True,
+                            "dns": False,
+                            "dsq": False,
+                        },
+                    ],
+                )
+            return httpx.Response(404, json=[])
+
+        service = _make_service(handler)
+        try:
+            all_results = await service.get_session_results(7782)
+            self.assertEqual(len(all_results), 2)
+            self.assertIsInstance(all_results[0], SessionResult)
+            self.assertEqual(all_results[0].position, 1)
+            self.assertEqual(all_results[0].duration, 5432.123)
+            self.assertEqual(all_results[1].gap_to_leader, "+1 LAP")
+            self.assertEqual(all_results[1].duration, [91.2, None, None])
+            self.assertTrue(all_results[1].dnf)
+            self.assertIn("session_key=7782", captured_urls[0])
+
+            top3 = await service.get_session_results(7782, max_position=3)
+            self.assertEqual(len(top3), 1)
+            self.assertEqual(top3[0].position, 1)
+        finally:
+            await service._client.aclose()
+
 
 if __name__ == "__main__":
     unittest.main()

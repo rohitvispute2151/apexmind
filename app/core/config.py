@@ -38,6 +38,30 @@ class Settings(BaseSettings):
     llm_temperature: float = 0.0
     llm_max_tokens: int = 4600
 
+    visual_report_enabled: bool = Field(
+        default=True,
+        validation_alias=AliasChoices(
+            "APP_VISUAL_REPORT_ENABLED", "VISUAL_REPORT_ENABLED"
+        ),
+    )
+    visual_report_model: str | None = Field(
+        default=None,
+        validation_alias=AliasChoices("APP_VISUAL_REPORT_MODEL", "VISUAL_REPORT_MODEL"),
+    )
+    visual_report_timeout_seconds: float = Field(
+        default=45.0,
+        validation_alias=AliasChoices(
+            "APP_VISUAL_REPORT_TIMEOUT_SECONDS", "VISUAL_REPORT_TIMEOUT_SECONDS"
+        ),
+    )
+    visual_report_max_tokens: int = Field(
+        default=4600,
+        validation_alias=AliasChoices(
+            "APP_VISUAL_REPORT_MAX_TOKENS", "VISUAL_REPORT_MAX_TOKENS"
+        ),
+    )
+    visual_report_temperature: float = 0.1
+
     openf1_timeout_seconds: float = 15.0
     openf1_max_retries: int = 3
     openf1_retry_backoff_seconds: float = 0.5

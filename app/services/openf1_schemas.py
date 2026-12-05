@@ -134,3 +134,21 @@ class WeatherSample(_OpenF1BaseModel):
     rainfall: int | None = None
     wind_direction: int | None = None
     wind_speed: float | None = None
+
+
+class SessionResult(_OpenF1BaseModel):
+    session_key: int
+    meeting_key: int | None = None
+    driver_number: int
+    position: int | None = None
+    duration: float | list[float | None] | None = None
+    gap_to_leader: float | int | str | list[float | int | str | None] | None = None
+    number_of_laps: int | None = None
+    dnf: bool = False
+    dns: bool = False
+    dsq: bool = False
+
+    @field_validator("dnf", "dns", "dsq", mode="before")
+    @classmethod
+    def _status_bool_default(cls, value: Any) -> bool:
+        return bool(value) if value is not None else False

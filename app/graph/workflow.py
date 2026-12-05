@@ -20,6 +20,7 @@ from app.graph.nodes import (
 from app.graph.state import ResearchGraphState
 from app.graph.synthesizer import synthesize_report_node
 from app.graph.verifier import evidence_verifier_node, verification_router
+from app.graph.visual_composer import compose_visual_report_node
 from app.mcp.client import OpenF1MCPClient
 from app.services.llm import LLMService
 
@@ -44,6 +45,10 @@ def build_research_graph(
     graph.add_node("tyre_analyst", tyre_analyst_node)
     graph.add_node("evidence_verifier", evidence_verifier_node)
     graph.add_node("synthesize_report", synthesize_report_node)
+    graph.add_node(
+        "compose_visual_report",
+        partial(compose_visual_report_node, llm_service=llm_service),
+    )
 
     # Step 1 -> Approval gate (interrupt before broad external research pass)
     graph.add_edge(START, "planner")
@@ -76,6 +81,7 @@ def build_research_graph(
             "synthesize_report": "synthesize_report",
         },
     )
-    graph.add_edge("synthesize_report", END)
+    graph.add_edge("synthesize_report", "compose_visual_report")
+    graph.add_edge("compose_visual_report", END)
 
     return graph.compile(checkpointer=checkpointer)

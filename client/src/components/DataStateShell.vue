@@ -8,6 +8,7 @@ const props = withDefaults(
     isEmpty?: boolean;
     isStale?: boolean;
     isFetching?: boolean;
+    hideStripSkeleton?: boolean;
     errorMessage?: string;
     dataUpdatedAt?: number;
     emptyTitle?: string;
@@ -17,6 +18,7 @@ const props = withDefaults(
     isEmpty: false,
     isStale: false,
     isFetching: false,
+    hideStripSkeleton: false,
     errorMessage: "Unable to load telemetry data.",
     dataUpdatedAt: 0,
     emptyTitle: "No telemetry records found",
@@ -42,7 +44,7 @@ const formattedUpdatedAt = computed(() => {
   <section class="state-shell" :aria-busy="isLoading">
     <!-- 1. Shaped Skeletons (Stage strip + Dossier silhouette) -->
     <div v-if="isLoading" class="loading-state" role="status" aria-label="Loading telemetry">
-      <div class="hud-panel sk-strip">
+      <div v-if="!hideStripSkeleton" class="hud-panel sk-strip">
         <div v-for="n in 6" :key="n" class="skeleton sk-sector" />
       </div>
       <div class="hud-panel sk-hero">

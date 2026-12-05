@@ -28,6 +28,7 @@ from app.services.openf1_schemas import (
     PitStop,
     RaceControlMessage,
     RaceSession,
+    SessionResult,
     TyreStint,
     WeatherSample,
 )
@@ -331,3 +332,19 @@ class OpenF1MCPClient:
             args["limit"] = limit
         payload = await self.call_tool("get_weather", args)
         return [WeatherSample.model_validate(row) for row in payload]
+
+    async def get_session_results(
+        self,
+        session_key: int,
+        *,
+        max_position: int | None = None,
+        limit: int | None = None,
+        offset: int = 0,
+    ) -> list[SessionResult]:
+        args: dict[str, Any] = {"session_key": session_key, "offset": offset}
+        if max_position is not None:
+            args["max_position"] = max_position
+        if limit is not None:
+            args["limit"] = limit
+        payload = await self.call_tool("get_session_results", args)
+        return [SessionResult.model_validate(row) for row in payload]

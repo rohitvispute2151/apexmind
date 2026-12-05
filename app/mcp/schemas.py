@@ -47,6 +47,17 @@ class SessionKeyInput(BaseModel):
     )
 
 
+class SessionResultInput(SessionKeyInput):
+    model_config = ConfigDict(extra="forbid")
+
+    max_position: int | None = Field(
+        default=None,
+        ge=1,
+        le=30,
+        description="Optional maximum finishing position filter (e.g. 3 for podium)",
+    )
+
+
 class DriverSessionInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -73,6 +84,7 @@ TOOL_INPUT_MODELS: dict[str, type[BaseModel]] = {
     "get_pit_stops": SessionKeyInput,
     "get_race_control_messages": SessionKeyInput,
     "get_weather": SessionKeyInput,
+    "get_session_results": SessionResultInput,
 }
 
 READ_ONLY_TOOLS: frozenset[str] = frozenset(TOOL_INPUT_MODELS.keys())

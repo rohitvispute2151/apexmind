@@ -38,6 +38,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/research/recover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Recover Stale Research Jobs */
+        post: operations["recover_stale_research_jobs_api_v1_research_recover_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/research/seasons/{year}/races": {
         parameters: {
             query?: never;
@@ -213,6 +230,10 @@ export interface components {
             report_data: {
                 [key: string]: unknown;
             };
+            /** Visual Report */
+            visual_report?: {
+                [key: string]: unknown;
+            } | null;
             /** Markdown Content */
             markdown_content?: string | null;
             /** Model Name */
@@ -331,6 +352,17 @@ export interface components {
             /** Races */
             races: components["schemas"]["GrandPrixOption"][];
         };
+        /** StaleJobRecoveryResponse */
+        StaleJobRecoveryResponse: {
+            /** Recovered Count */
+            recovered_count: number;
+            /** Failed Count */
+            failed_count: number;
+            /** Requeued Job Ids */
+            requeued_job_ids: string[];
+            /** Failed Job Ids */
+            failed_job_ids: string[];
+        };
         /** ThreadHistoryResponse */
         ThreadHistoryResponse: {
             /** Thread Id */
@@ -407,7 +439,9 @@ export interface operations {
     create_research_job_api_v1_research_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -424,6 +458,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ResearchCreateResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    recover_stale_research_jobs_api_v1_research_recover_post: {
+        parameters: {
+            query?: {
+                stale_after_seconds?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaleJobRecoveryResponse"];
                 };
             };
             /** @description Validation Error */
