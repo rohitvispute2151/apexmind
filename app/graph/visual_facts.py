@@ -39,6 +39,7 @@ _MOMENT_LINE_RE = re.compile(
     re.IGNORECASE,
 )
 _SEASON_YEAR_RE = re.compile(r"\b(201[89]|202\d|2030)\b")
+MAX_RACING_PIT_DURATION_S = 120.0
 
 
 def _extract_driver_lookup(
@@ -51,7 +52,9 @@ def _extract_driver_lookup(
         num = d.get("driver_number")
         if num is None:
             continue
-        code = sanitize_untrusted_text(d.get("name_acronym"), max_length=12) or f"#{num}"
+        code = (
+            sanitize_untrusted_text(d.get("name_acronym"), max_length=12) or f"#{num}"
+        )
         team = sanitize_untrusted_text(d.get("team_name"), max_length=48) or "Unknown"
         lookup[int(num)] = (code.upper(), team)
 
@@ -68,7 +71,9 @@ def _extract_driver_lookup(
     return lookup
 
 
-def _degradation_flag_from_line(line_text: str | None, clean_lap_count: int, delta: float | None) -> str:
+def _degradation_flag_from_line(
+    line_text: str | None, clean_lap_count: int, delta: float | None
+) -> str:
     if line_text:
         low = line_text.lower()
         if "consistent with degradation" in low:
@@ -97,7 +102,10 @@ def _clean_race_control_events(
     if rc_rows:
         for row in rc_rows:
             lap = row.get("lap_number")
-            cat = sanitize_untrusted_text(row.get("category") or "Event", max_length=32) or "Event"
+            cat = (
+                sanitize_untrusted_text(row.get("category") or "Event", max_length=32)
+                or "Event"
+            )
             msg = sanitize_untrusted_text(row.get("message") or "", max_length=200)
             if msg:
                 raw_items.append((int(lap) if lap is not None else None, cat, msg))
@@ -107,7 +115,9 @@ def _clean_race_control_events(
             if not m:
                 continue
             lap = int(m.group(1)) if m.group(1) else None
-            cat = sanitize_untrusted_text(m.group(2) or "Event", max_length=32) or "Event"
+            cat = (
+                sanitize_untrusted_text(m.group(2) or "Event", max_length=32) or "Event"
+            )
             msg = sanitize_untrusted_text(m.group(3), max_length=200)
             if msg:
                 raw_items.append((lap, cat, msg))
@@ -281,11 +291,14 @@ def _compute_answerable_parts(
             )
         )
 
-    if any(w in low for w in ("moment", "incident", "safety car", "vsc", "flag", "penalty")):
+    if any(
+        w in low for w in ("moment", "incident", "safety car", "vsc", "flag", "penalty")
+    ):
         parts.append(
             VisualAnswerablePart(
                 question_part="Race-control incidents and strategic windows",
-                covered=bool(events) or ("/race_control" in (retrieved_data.get("fetched_endpoints") or [])),
+                covered=bool(events)
+                or ("/race_control" in (retrieved_data.get("fetched_endpoints") or [])),
                 reason=(
                     f"Covered by {len(events)} cleaned race-control event(s)."
                     if events
@@ -492,9 +505,13 @@ def build_facts_pack(
                 lap_start=lap_start,
                 lap_end=lap_end,
                 lap_count=max(1, lap_end - lap_start + 1),
-                clean_avg_s=round(float(clean_avg), 3) if clean_avg is not None else None,
+                clean_avg_s=(
+                    round(float(clean_avg), 3) if clean_avg is not None else None
+                ),
                 clean_lap_count=clean_cnt,
-                late_minus_early_s=round(float(delta), 3) if delta is not None else None,
+                late_minus_early_s=(
+                    round(float(delta), 3) if delta is not None else None
+                ),
                 degradation_flag=deg_flag,  # type: ignore[arg-type]
                 evidence_id=idx,
             )
@@ -535,7 +552,11 @@ def build_facts_pack(
                         driver=code,
                         team=team,
                         laps_completed=len(drv_laps),
-                        lap=int(fastest["lap_number"]) if fastest.get("lap_number") is not None else None,
+                        lap=(
+                            int(fastest["lap_number"])
+                            if fastest.get("lap_number") is not None
+                            else None
+                        ),
                         time_s=round(float(fastest["lap_duration"]), 3),
                     )
                 )
@@ -548,7 +569,11 @@ def build_facts_pack(
             continue
         sd = ev.get("supporting_data") or {}
         ref = ev.get("source_reference") or {}
-        drv_num = sd.get("driver_number") if sd.get("driver_number") is not None else ref.get("driver_number")
+        drv_num = (
+            sd.get("driver_number")
+            if sd.get("driver_number") is not None
+            else ref.get("driver_number")
+        )
         if drv_num is None:
             continue
         drv_int = int(drv_num)
@@ -613,23 +638,58 @@ def build_facts_pack(
             )
         )
 
-    results.sort(key=lambda r: (r.position is None, r.position if r.position is not None else 999, r.driver_code))
+    results.sort(
+        key=lambda r: (
+            r.position is None,
+            r.position if r.position is not None else 999,
+            r.driver_code,
+        )
+    )
 
-    # Team-level derived comparisons
-    teams_order = list(dict.fromkeys([s.team for s in stints] + [p.team for p in pit_stops]))
+    events = _clean_race_control_events(
+        retrieved_data=retrieved,
+        decisive_moments_raw=list(final_report.get("decisive_strategic_moments") or []),
+        race_control_evidence_id=race_control_ev_id,
+    )
+    red_flag_laps = {
+        ev.lap
+        for ev in events
+        if ev.lap is not None
+        and ("RED FLAG" in ev.summary.upper() or "RACE SUSPENDED" in ev.summary.upper())
+    }
+
+    def _is_racing_pit(stop: VisualPitStop) -> bool:
+        if stop.duration_s is not None and stop.duration_s > MAX_RACING_PIT_DURATION_S:
+            return False
+        if stop.lap in red_flag_laps and (
+            stop.duration_s is None or stop.duration_s > 60.0
+        ):
+            return False
+        return True
+
+    excluded_pit_holds = [p for p in pit_stops if not _is_racing_pit(p)]
+
+    # Team-level derived comparisons (exclude red-flag / prolonged holds when computing averages)
+    teams_order = list(
+        dict.fromkeys([s.team for s in stints] + [p.team for p in pit_stops])
+    )
     team_summaries: list[VisualTeamDerived] = []
     fastest_team_pit_avg: dict[str, float] = {}
 
     for team in teams_order:
         t_stints = [s for s in stints if s.team == team]
         t_pits = [p for p in pit_stops if p.team == team]
+        racing_t_pits = [p for p in t_pits if _is_racing_pit(p)]
+        effective_pits = racing_t_pits or t_pits
         t_drivers = list(
-            dict.fromkeys([s.driver_code for s in t_stints] + [p.driver_code for p in t_pits])
+            dict.fromkeys(
+                [s.driver_code for s in t_stints] + [p.driver_code for p in t_pits]
+            )
         )
-        first_stop = min((p.lap for p in t_pits), default=None)
+        first_stop = min((p.lap for p in effective_pits), default=None)
         first_stints = [s.lap_count for s in t_stints if s.stint_no == 1]
         mean_first_stint = round(mean(first_stints), 2) if first_stints else None
-        pit_durs = [p.duration_s for p in t_pits if p.duration_s is not None]
+        pit_durs = [p.duration_s for p in racing_t_pits if p.duration_s is not None]
         mean_pit_dur = round(mean(pit_durs), 3) if pit_durs else None
         if mean_pit_dur is not None:
             fastest_team_pit_avg[team] = mean_pit_dur
@@ -637,7 +697,11 @@ def build_facts_pack(
         comp_avgs: dict[str, float] = {}
         compounds_seen = list(dict.fromkeys(s.compound for s in t_stints))
         for comp in compounds_seen:
-            avgs = [s.clean_avg_s for s in t_stints if s.compound == comp and s.clean_avg_s is not None]
+            avgs = [
+                s.clean_avg_s
+                for s in t_stints
+                if s.compound == comp and s.clean_avg_s is not None
+            ]
             if avgs:
                 comp_avgs[comp] = round(mean(avgs), 3)
 
@@ -647,7 +711,7 @@ def build_facts_pack(
                 drivers=t_drivers,
                 first_stop_lap=first_stop,
                 mean_first_stint_laps=mean_first_stint,
-                pit_stop_count=len(t_pits),
+                pit_stop_count=len(racing_t_pits) if racing_t_pits else len(t_pits),
                 mean_pit_duration_s=mean_pit_dur,
                 compound_clean_avg_s=comp_avgs,
             )
@@ -670,14 +734,10 @@ def build_facts_pack(
         fastest_team_pit_avg_s=fastest_team_pit_avg,
     )
 
-    events = _clean_race_control_events(
-        retrieved_data=retrieved,
-        decisive_moments_raw=list(final_report.get("decisive_strategic_moments") or []),
-        race_control_evidence_id=race_control_ev_id,
-    )
-
     total_laps = max(
-        [s.lap_end for s in stints] + [b.laps_completed for b in best_laps if b.laps_completed is not None],
+        [s.lap_end for s in stints]
+        + [b.laps_completed for b in best_laps if b.laps_completed is not None]
+        + [r.number_of_laps for r in results if r.number_of_laps is not None],
         default=None,
     )
     overall_best = min(best_laps, key=lambda b: b.time_s) if best_laps else None
@@ -693,7 +753,11 @@ def build_facts_pack(
         confidence_label=str(
             final_report.get("uncertainty_label")
             or verification.get("uncertainty_label")
-            or ("high_confidence" if supporting_evidence and unsupported_count == 0 else "moderate_confidence")
+            or (
+                "high_confidence"
+                if supporting_evidence and unsupported_count == 0
+                else "moderate_confidence"
+            )
         ),
         best_lap_driver=overall_best.driver if overall_best else None,
         best_lap_s=overall_best.time_s if overall_best else None,
@@ -708,6 +772,11 @@ def build_facts_pack(
         limitations=list(final_report.get("limitations_and_uncertainties") or []),
         unsupported_count=unsupported_count,
     )
+    if excluded_pit_holds:
+        data_quality_flags.append(
+            f"Excluded {len(excluded_pit_holds)} red-flag or prolonged pit-lane hold(s) "
+            f"(>{int(MAX_RACING_PIT_DURATION_S)}s) from team average pit durations and first-stop calculations."
+        )
 
     answerable_parts = _compute_answerable_parts(
         query=query,

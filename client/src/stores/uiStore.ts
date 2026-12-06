@@ -71,9 +71,9 @@ function writeStoredComposer(state: StoredComposerState): void {
 
 export const useUiStore = defineStore("ui", () => {
   const theme = ref<ThemeMode>("dark");
-  const commandPaletteOpen = ref(false);
   const mobileRailOpen = ref(false);
   const mobileInspectorOpen = ref(false);
+  const railCollapsed = ref(false);
   const inspectorCollapsed = ref(false);
   const inspectorTab = ref<InspectorTab>("evidence");
 
@@ -82,12 +82,27 @@ export const useUiStore = defineStore("ui", () => {
       typeof window !== "undefined" &&
       typeof window.localStorage?.getItem === "function"
     ) {
+      railCollapsed.value =
+        window.localStorage.getItem("apexmind.rail.collapsed.v1") === "true";
       inspectorCollapsed.value =
         window.localStorage.getItem("apexmind.inspector.collapsed.v1") === "true";
     }
   } catch {
     // Ignore storage errors
   }
+
+  watch(railCollapsed, (next) => {
+    try {
+      if (
+        typeof window !== "undefined" &&
+        typeof window.localStorage?.setItem === "function"
+      ) {
+        window.localStorage.setItem("apexmind.rail.collapsed.v1", String(next));
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  });
 
   watch(inspectorCollapsed, (next) => {
     try {
@@ -104,6 +119,10 @@ export const useUiStore = defineStore("ui", () => {
       // Ignore storage errors
     }
   });
+
+  function toggleRailCollapsed(): void {
+    railCollapsed.value = !railCollapsed.value;
+  }
 
   function toggleInspectorCollapsed(): void {
     inspectorCollapsed.value = !inspectorCollapsed.value;
@@ -152,14 +171,6 @@ export const useUiStore = defineStore("ui", () => {
     theme.value = theme.value === "dark" ? "light" : "dark";
   }
 
-  function openCommandPalette(): void {
-    commandPaletteOpen.value = true;
-  }
-
-  function closeCommandPalette(): void {
-    commandPaletteOpen.value = false;
-  }
-
   function focusEvidenceSource(endpoint: string): void {
     highlightedEndpoint.value = endpoint;
     inspectorTab.value = "evidence";
@@ -188,11 +199,12 @@ export const useUiStore = defineStore("ui", () => {
 
   return {
     theme,
-    commandPaletteOpen,
     mobileRailOpen,
     mobileInspectorOpen,
+    railCollapsed,
     inspectorCollapsed,
     inspectorTab,
+    toggleRailCollapsed,
     toggleInspectorCollapsed,
     highlightedEndpoint,
     activeThreadId,
@@ -205,8 +217,6 @@ export const useUiStore = defineStore("ui", () => {
     setComposerContext,
     prefillComposerQuery,
     toggleTheme,
-    openCommandPalette,
-    closeCommandPalette,
     focusEvidenceSource,
     recordJob,
     setInterruptPayload,

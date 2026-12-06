@@ -1,6 +1,7 @@
 import {
   apiFetchClient,
   ApiClientError,
+  authenticatedFetch,
   extractErrorMessage,
   resolveApiBaseUrl,
   safeSignal,
@@ -119,7 +120,7 @@ export async function fetchJobReportMarkdown(
   jobId: string,
   signal?: AbortSignal
 ): Promise<string> {
-  const res = await fetch(
+  const res = await authenticatedFetch(
     `${resolveApiBaseUrl()}/api/v1/research/${encodeURIComponent(jobId)}/report/markdown`,
     { signal: safeSignal(signal) }
   );

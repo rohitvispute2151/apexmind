@@ -6,6 +6,7 @@ import type {
   VisualResultEntry,
   VisualStint,
 } from "@/api/schemas";
+import StrategyChartsPanel from "@/components/StrategyChartsPanel.vue";
 import TyreBadge from "@/components/TyreBadge.vue";
 import { useUiStore } from "@/stores/uiStore";
 
@@ -29,25 +30,6 @@ const sourceEndpoints = computed(() => {
     counts[ev.source_endpoint] = (counts[ev.source_endpoint] ?? 0) + 1;
   }
   return Object.entries(counts).map(([endpoint, count]) => ({ endpoint, count }));
-});
-
-const driverRows = computed(() => {
-  const byDriver = new Map<string, { driver: string; team: string; stints: VisualStint[] }>();
-  for (const s of facts.value.stints) {
-    const existing = byDriver.get(s.driver_code);
-    if (existing) {
-      existing.stints.push(s);
-    } else {
-      byDriver.set(s.driver_code, { driver: s.driver_code, team: s.team, stints: [s] });
-    }
-  }
-  return Array.from(byDriver.values()).map((row) => ({
-    ...row,
-    stints: [...row.stints].sort((a, b) => a.stint_no - b.stint_no),
-    pitLaps: facts.value.pit_stops
-      .filter((p) => p.driver_code === row.driver)
-      .map((p) => p.lap),
-  }));
 });
 
 const timelineTotalLaps = computed(() => {
@@ -83,27 +65,6 @@ const insightByStint = computed(() => {
   }
   return map;
 });
-
-function compoundColorVar(compound: string): string {
-  switch (compound.trim().toUpperCase()) {
-    case "SOFT":
-      return "var(--tyre-soft)";
-    case "MEDIUM":
-      return "var(--tyre-medium)";
-    case "HARD":
-      return "var(--tyre-hard)";
-    case "INTERMEDIATE":
-      return "var(--tyre-inter)";
-    case "WET":
-      return "var(--tyre-wet)";
-    default:
-      return "var(--text-muted)";
-  }
-}
-
-function compoundShortCode(compound: string): string {
-  return compound.trim().slice(0, 1).toUpperCase() || "?";
-}
 
 function degradationLabel(flag: VisualStint["degradation_flag"]): string {
   if (flag === "possible_degradation") {
@@ -156,32 +117,6 @@ function severityMeta(severity: string): { label: string; cls: string; icon: str
       return { label: "INFO", cls: "sev-info", icon: "info" };
   }
 }
-
-const SVG_LEFT = 92;
-const SVG_WIDTH = 660;
-const SVG_PLOT_W = 544;
-const ROW_H = 34;
-
-function lapToX(lap: number): number {
-  const total = timelineTotalLaps.value;
-  return SVG_LEFT + ((lap - 1) / Math.max(1, total)) * SVG_PLOT_W;
-}
-
-function stintWidth(startLap: number, endLap: number): number {
-  const total = timelineTotalLaps.value;
-  return Math.max(8, ((endLap - startLap + 1) / Math.max(1, total)) * SVG_PLOT_W);
-}
-
-const xAxisTicks = computed(() => {
-  const total = timelineTotalLaps.value;
-  const ticks = [1];
-  const step = total > 40 ? 15 : 10;
-  for (let l = step; l < total; l += step) {
-    ticks.push(l);
-  }
-  if (total > 1) ticks.push(total);
-  return ticks;
-});
 </script>
 
 <template>
@@ -338,158 +273,13 @@ const xAxisTicks = computed(() => {
 
       <p class="strategy-summary tabular-nums">{{ narrative.team_comparison.text }}</p>
 
-      <div v-if="facts.derived.teams.length" class="team-grid">
-        <div v-for="team in facts.derived.teams" :key="team.team" class="team-card">
-          <div class="team-head">
-            <strong class="team-name">{{ team.team }}</strong>
-            <span class="team-drivers tabular-nums">{{ team.drivers.join(" · ") }}</span>
-          </div>
-          <dl class="team-metrics tabular-nums">
-            <div>
-              <dt>First stop</dt>
-              <dd>{{ team.first_stop_lap !== null && team.first_stop_lap !== undefined ? `Lap ${team.first_stop_lap}` : "—" }}</dd>
-            </div>
-            <div>
-              <dt>Avg 1st stint</dt>
-              <dd>{{ team.mean_first_stint_laps !== null && team.mean_first_stint_laps !== undefined ? `${team.mean_first_stint_laps} laps` : "—" }}</dd>
-            </div>
-            <div>
-              <dt>Stops</dt>
-              <dd>{{ team.pit_stop_count }}</dd>
-            </div>
-            <div>
-              <dt>Avg pit time</dt>
-              <dd>{{ team.mean_pit_duration_s !== null && team.mean_pit_duration_s !== undefined ? `${team.mean_pit_duration_s.toFixed(2)}s` : "—" }}</dd>
-            </div>
-          </dl>
-        </div>
-      </div>
-
-      <!-- Pure SVG Stint Timeline -->
-      <div v-if="driverRows.length" class="timeline-wrap">
-        <svg
-          class="stint-svg"
-          :viewBox="`0 0 ${SVG_WIDTH} ${driverRows.length * ROW_H + 34}`"
-          role="img"
-          aria-hidden="true"
-        >
-          <g v-for="(row, rIdx) in driverRows" :key="row.driver">
-            <text
-              x="8"
-              :y="rIdx * ROW_H + 22"
-              class="svg-drv-label"
-            >
-              {{ row.driver }}
-            </text>
-            <text
-              x="44"
-              :y="rIdx * ROW_H + 22"
-              class="svg-team-label"
-            >
-              {{ row.team.slice(0, 3).toUpperCase() }}
-            </text>
-            <g v-for="stint in row.stints" :key="`${row.driver}-${stint.stint_no}`">
-              <rect
-                :x="lapToX(stint.lap_start)"
-                :y="rIdx * ROW_H + 8"
-                :width="stintWidth(stint.lap_start, stint.lap_end)"
-                height="20"
-                rx="3"
-                :fill="compoundColorVar(stint.compound)"
-                fill-opacity="0.85"
-                stroke="var(--bg-canvas)"
-                stroke-width="1.5"
-              />
-              <text
-                :x="lapToX(stint.lap_start) + stintWidth(stint.lap_start, stint.lap_end) / 2"
-                :y="rIdx * ROW_H + 22"
-                text-anchor="middle"
-                class="svg-stint-code"
-              >
-                {{ compoundShortCode(stint.compound) }} ({{ stint.lap_count }})
-              </text>
-            </g>
-            <circle
-              v-for="pitLap in row.pitLaps"
-              :key="`pit-${row.driver}-${pitLap}`"
-              :cx="lapToX(pitLap + 1)"
-              :cy="rIdx * ROW_H + 18"
-              r="4"
-              fill="var(--bg-canvas)"
-              stroke="var(--accent-live)"
-              stroke-width="2"
-            />
-          </g>
-          <!-- Lap Axis -->
-          <line
-            :x1="SVG_LEFT"
-            :y1="driverRows.length * ROW_H + 8"
-            :x2="SVG_LEFT + SVG_PLOT_W"
-            :y2="driverRows.length * ROW_H + 8"
-            stroke="var(--border-strong)"
-            stroke-width="1"
-          />
-          <g v-for="tick in xAxisTicks" :key="tick">
-            <text
-              :x="lapToX(tick)"
-              :y="driverRows.length * ROW_H + 24"
-              text-anchor="middle"
-              class="svg-axis-label"
-            >
-              L{{ tick }}
-            </text>
-          </g>
-        </svg>
-
-        <!-- Accessible Data Table Alternative -->
-        <table class="sr-only">
-          <caption>Driver stint and pit-stop timeline</caption>
-          <thead>
-            <tr>
-              <th>Driver</th>
-              <th>Team</th>
-              <th>Stints</th>
-              <th>Pit Laps</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="row in driverRows" :key="row.driver">
-              <td>{{ row.driver }}</td>
-              <td>{{ row.team }}</td>
-              <td>
-                {{
-                  row.stints
-                    .map((s) => `Stint ${s.stint_no}: ${s.compound} Laps ${s.lap_start}-${s.lap_end}`)
-                    .join("; ")
-                }}
-              </td>
-              <td>{{ row.pitLaps.join(", ") || "None" }}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
-      <!-- Pit-Stop Table -->
-      <div v-if="facts.pit_stops.length" class="table-wrap">
-        <table class="pit-table tabular-nums">
-          <thead>
-            <tr>
-              <th>Driver</th>
-              <th>Team</th>
-              <th>Lap</th>
-              <th>Duration</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="(pit, idx) in facts.pit_stops" :key="`${pit.driver_code}-${pit.lap}-${idx}`">
-              <td><strong>{{ pit.driver_code }}</strong></td>
-              <td>{{ pit.team }}</td>
-              <td>Lap {{ pit.lap }}</td>
-              <td>{{ pit.duration_s !== null && pit.duration_s !== undefined ? `${pit.duration_s.toFixed(2)}s` : "—" }}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+      <StrategyChartsPanel
+        :teams="facts.derived.teams"
+        :stints="facts.stints"
+        :pit-stops="facts.pit_stops"
+        :total-laps="timelineTotalLaps"
+        :events="facts.events"
+      />
     </section>
 
     <!-- 5. Tyre Analysis -->
@@ -852,93 +642,6 @@ const xAxisTicks = computed(() => {
   margin: 0 0 var(--space-3);
   font-size: var(--text-sm);
   color: var(--text-secondary);
-}
-
-.team-grid {
-  display: grid;
-  gap: var(--space-3);
-  grid-template-columns: minmax(0, 1fr);
-  margin-bottom: var(--space-4);
-  min-width: 0;
-}
-
-@media (min-width: 680px) {
-  .team-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-.team-card {
-  padding: var(--space-3);
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border-hairline);
-  background: var(--bg-row-alt);
-  min-width: 0;
-}
-
-.team-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: var(--space-2);
-}
-
-.team-drivers {
-  font-size: var(--text-xs);
-  color: var(--text-muted);
-}
-
-.team-metrics {
-  margin: 0;
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: var(--space-2);
-}
-
-.team-metrics dt {
-  font-size: var(--text-2xs);
-  color: var(--text-muted);
-}
-
-.team-metrics dd {
-  margin: 0;
-  font-size: var(--text-sm);
-  font-weight: 700;
-}
-
-.timeline-wrap {
-  margin-bottom: var(--space-4);
-  overflow-x: auto;
-  max-width: 100%;
-  min-width: 0;
-}
-
-.stint-svg {
-  width: 100%;
-  min-width: 480px;
-  height: auto;
-  display: block;
-}
-
-.svg-drv-label {
-  fill: var(--text-primary);
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 700;
-}
-
-.svg-team-label,
-.svg-axis-label {
-  fill: var(--text-muted);
-  font-family: var(--font-mono);
-  font-size: 10px;
-}
-
-.svg-stint-code {
-  fill: var(--text-inverse);
-  font-family: var(--font-mono);
-  font-size: 10px;
-  font-weight: 700;
 }
 
 .table-wrap {

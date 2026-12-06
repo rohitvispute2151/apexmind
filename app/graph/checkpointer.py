@@ -27,8 +27,12 @@ def get_thread_config(
     return config
 
 
-def get_job_checkpoint_thread_id(thread_id: str, job_id: object) -> str:
-    """Build a per-job LangGraph checkpointer key so follow-ups never reuse prior job state."""
+def get_job_checkpoint_thread_id(
+    thread_id: str, job_id: object, *, user_id: object | None = None
+) -> str:
+    """Build a user- and job-scoped LangGraph checkpointer key."""
+    if user_id is not None:
+        return f"u:{user_id}:{thread_id}:job:{job_id}"
     return f"{thread_id}:job:{job_id}"
 
 

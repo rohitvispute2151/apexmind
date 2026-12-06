@@ -180,10 +180,13 @@ class ResearchRunner:
 
         await repo.save_report_with_evidence(
             job_id=job.id,
+            user_id=job.user_id,
             final_report=report_payload,
         )
 
-        conversation = await repo.get_conversation_by_id(job.conversation_id)
+        conversation = await repo.get_conversation_by_id(
+            job.conversation_id, user_id=job.user_id
+        )
         if conversation is not None:
             conversation.summary = build_compact_conversation_summary(
                 previous_summary=conversation.summary,
@@ -216,19 +219,23 @@ class ResearchRunner:
         session: AsyncSession,
         job_id: UUID,
         *,
+        user_id: UUID | None = None,
         require_approval: bool = False,
     ) -> dict[str, Any]:
         """Run a research job with PostgreSQL checkpointing and crash recovery."""
         cfg = get_settings()
         repo = ResearchRepository(session)
-        job = await repo.get_job_by_id(job_id)
+        job = await repo.get_job_by_id(job_id, user_id=user_id)
         if job is None:
             raise ValueError(f"ResearchJob '{job_id}' not found")
+        effective_user_id = user_id or getattr(job, "user_id", None)
 
         if job.status == "completed":
             return {"status": "completed", "interrupt": None}
 
-        existing_report = await repo.get_report_by_job_id(job.id)
+        existing_report = await repo.get_report_by_job_id(
+            job.id, user_id=effective_user_id
+        )
         if existing_report is not None:
             job.status = "completed"
             job.progress = 100
@@ -261,13 +268,18 @@ class ResearchRunner:
                 input_metadata={"retry_count": job.retry_count},
             )
 
-        conversation = await repo.get_conversation_by_id(job.conversation_id)
+        conversation = await repo.get_conversation_by_id(
+            job.conversation_id, user_id=effective_user_id
+        )
         conversation_summary = conversation.summary if conversation else None
         previous_queries: list[dict[str, Any]] = []
         previous_results: list[dict[str, Any]] = []
         if conversation is not None:
             prior_turns = await repo.list_completed_thread_turns(
-                job.thread_id, exclude_job_id=job.id, limit=5
+                job.thread_id,
+                user_id=effective_user_id,
+                exclude_job_id=job.id,
+                limit=5,
             )
             previous_queries, previous_results = _build_thread_history_inputs(prior_turns)
 
@@ -282,6 +294,7 @@ class ResearchRunner:
             "season": job.season,
             "grand_prix": job.grand_prix,
             "thread_id": job.thread_id,
+            **({"user_id": str(effective_user_id)} if effective_user_id else {}),
             "conversation_summary": conversation_summary,
             "previous_queries": previous_queries,
             "previous_results": previous_results,
@@ -302,7 +315,9 @@ class ResearchRunner:
             "final_report": None,
             "visual_report": None,
         }
-        checkpoint_id = get_job_checkpoint_thread_id(job.thread_id, job.id)
+        checkpoint_id = get_job_checkpoint_thread_id(
+            job.thread_id, job.id, user_id=effective_user_id
+        )
         config = get_thread_config(
             checkpoint_id, recursion_limit=cfg.max_graph_iterations
         )
@@ -368,14 +383,16 @@ class ResearchRunner:
         session: AsyncSession,
         job_id: UUID,
         *,
+        user_id: UUID | None = None,
         approved: bool,
         comment: str | None = None,
     ) -> dict[str, Any]:
         """Resume an interrupted research job on the same thread_id with the human decision."""
         repo = ResearchRepository(session)
-        job = await repo.get_job_by_id(job_id)
+        job = await repo.get_job_by_id(job_id, user_id=user_id)
         if job is None:
             raise ValueError(f"ResearchJob '{job_id}' not found")
+        effective_user_id = user_id or getattr(job, "user_id", None)
 
         job.status = "running"
         job.progress = max(job.progress or 0, 35)
@@ -391,7 +408,9 @@ class ResearchRunner:
         await repo.commit()
 
         cfg = get_settings()
-        checkpoint_id = get_job_checkpoint_thread_id(job.thread_id, job.id)
+        checkpoint_id = get_job_checkpoint_thread_id(
+            job.thread_id, job.id, user_id=effective_user_id
+        )
         config = get_thread_config(
             checkpoint_id, recursion_limit=cfg.max_graph_iterations
         )

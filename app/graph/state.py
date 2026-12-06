@@ -11,6 +11,7 @@ class ResearchGraphState(TypedDict, total=False):
     season: int | None
     grand_prix: str | None
     thread_id: str
+    user_id: str
     driver_numbers: list[int]
     conversation_summary: str | None
     previous_queries: list[dict[str, Any]]

@@ -18,6 +18,14 @@ const evidenceFilter = ref("");
 const virtualRef = ref<HTMLElement | null>(null);
 const rawMode = ref<"json" | "markdown">("json");
 
+const hasContent = computed(() =>
+  Boolean(
+    props.job ||
+      props.report ||
+      (props.rawMarkdown && props.rawMarkdown.trim().length > 0)
+  )
+);
+
 const transportLabel = computed(() => {
   if (typeof navigator !== "undefined" && !navigator.onLine) return "OFFLINE";
   if (props.isReconnecting) return "RECONNECTING";
@@ -75,6 +83,7 @@ const formattedRaw = computed(() => {
 
 <template>
   <aside
+    v-if="hasContent"
     class="inspector-pane"
     :class="{
       'mobile-open': uiStore.mobileInspectorOpen,

@@ -571,3 +571,53 @@ class TestComposeVisualReportNodeAndGraph(unittest.IsolatedAsyncioTestCase):
             supporting_evidence=evidence,
         )
         self.assertEqual(issues, [])
+
+    def test_facts_pack_excludes_red_flag_pit_holds_from_team_averages_and_first_stop(self) -> None:
+        sample = _load_sample_report()
+        report_data = dict(sample["report_data"])
+        report_data["decisive_strategic_moments"] = ["Lap 2: [Other] RED FLAG - RACE SUSPENDED"]
+        report_data["supporting_evidence"] = [
+            {
+                "claim": "NOR (McLaren) finished P1 (Finished, gap Leader, 72 laps).",
+                "analyst": "race_researcher",
+                "source_endpoint": "/session_result",
+                "session_key": 11353,
+                "verification_status": "verified",
+                "confidence": 0.98,
+                "source_reference": {"driver_number": 1},
+                "supporting_data": {"driver_number": 1, "position": 1, "gap_to_leader": 0, "number_of_laps": 72},
+            }
+        ]
+        retrieved = {
+            "session": {"session_key": 11353, "year": 2026, "location": "Zandvoort"},
+            "drivers": [
+                {"driver_number": 1, "name_acronym": "NOR", "team_name": "McLaren"},
+                {"driver_number": 12, "name_acronym": "ANT", "team_name": "Mercedes"},
+            ],
+            "pit_stops": [
+                {"driver_number": 1, "lap_number": 2, "pit_duration": 1571.5},
+                {"driver_number": 12, "lap_number": 2, "pit_duration": 1572.5},
+                {"driver_number": 1, "lap_number": 21, "pit_duration": 18.074},
+                {"driver_number": 1, "lap_number": 47, "pit_duration": 17.5},
+                {"driver_number": 12, "lap_number": 21, "pit_duration": 18.7},
+                {"driver_number": 12, "lap_number": 40, "pit_duration": 17.7},
+            ],
+            "race_control": [
+                {"lap_number": 2, "category": "Flag", "message": "RED FLAG - RACE SUSPENDED"}
+            ],
+        }
+        facts = build_facts_pack(
+            query="How did the restart order on lap 3 affect pit stop windows?",
+            final_report=report_data,
+            season=2026,
+            retrieved_data=retrieved,
+        )
+        self.assertEqual(facts.kpis.total_laps, 72)
+        by_team = {t.team: t for t in facts.derived.teams}
+        self.assertEqual(by_team["McLaren"].first_stop_lap, 21)
+        self.assertEqual(by_team["McLaren"].pit_stop_count, 2)
+        self.assertLess(by_team["McLaren"].mean_pit_duration_s or 999, 25.0)
+        self.assertAlmostEqual(by_team["McLaren"].mean_pit_duration_s or 0.0, 17.787, places=3)
+        self.assertTrue(
+            any("red-flag or prolonged pit-lane hold" in f for f in facts.data_quality_flags)
+        )

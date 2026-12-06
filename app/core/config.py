@@ -1,6 +1,8 @@
-from pydantic_settings import BaseSettings, SettingsConfigDict
-from pydantic import AliasChoices, Field, PostgresDsn, SecretStr
 from functools import lru_cache
+from typing import Literal
+
+from pydantic import AliasChoices, Field, PostgresDsn, SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
@@ -84,6 +86,40 @@ class Settings(BaseSettings):
     worker_task_hard_time_limit_seconds: int = 360
     worker_stale_job_timeout_seconds: int = 600
     worker_max_recovery_attempts: int = 3
+
+    # Auth, JWT sessions, cookies & rate limiting
+    jwt_secret_key: SecretStr | None = Field(
+        default=None,
+        validation_alias=AliasChoices("APP_JWT_SECRET_KEY", "JWT_SECRET_KEY"),
+    )
+    jwt_algorithm: str = Field(
+        default="HS256",
+        validation_alias=AliasChoices("APP_JWT_ALGORITHM", "JWT_ALGORITHM"),
+    )
+    access_token_expire_minutes: int = 15
+    refresh_token_expire_days: int = 14
+    auth_cookie_secure: bool = False
+    auth_cookie_samesite: Literal["lax", "strict", "none"] = "lax"
+    auth_access_cookie_name: str = "apexmind_access"
+    auth_refresh_cookie_name: str = "apexmind_refresh"
+    auth_csrf_cookie_name: str = "apexmind_csrf"
+    auth_csrf_header_name: str = "X-CSRF-Token"
+    auth_rate_limit_window_seconds: int = 300
+    auth_login_rate_limit_per_ip: int = 20
+    auth_login_rate_limit_per_account: int = 10
+    auth_signup_rate_limit_per_ip: int = 10
+    auth_lockout_threshold: int = 5
+    auth_lockout_base_seconds: int = 30
+    auth_lockout_max_seconds: int = 900
+    cors_allow_origins: list[str] = [
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+    ]
+
+    @property
+    def effective_jwt_secret(self) -> str:
+        secret = self.jwt_secret_key or self.secret_key
+        return secret.get_secret_value()
 
 
 @lru_cache

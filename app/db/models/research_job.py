@@ -33,8 +33,9 @@ class ResearchJob(Base):
             name="ck_research_jobs_retry_count"
         ),
         UniqueConstraint(
+            "user_id",
             "idempotency_key",
-            name="uq_research_jobs_idempotency_key"
+            name="uq_research_jobs_user_idempotency_key"
         ),
     )
 
@@ -42,6 +43,13 @@ class ResearchJob(Base):
         UUID(as_uuid=True),
         primary_key=True,
         default=uuid.uuid4
+    )
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True
     )
 
     conversation_id: Mapped[uuid.UUID] = mapped_column(
@@ -130,6 +138,10 @@ class ResearchJob(Base):
         server_default=func.now(),
         onupdate=func.now(),
         nullable=False
+    )
+
+    user: Mapped["User"] = relationship(
+        back_populates="jobs"
     )
 
     conversation: Mapped["Conversation"] = relationship(

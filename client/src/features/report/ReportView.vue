@@ -74,12 +74,12 @@ const report = computed(() => reportQuery.data.value);
   min-width: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  min-height: calc(100vh - 57px);
+  min-height: calc(100vh - var(--header-height));
 }
 
 @media (min-width: 1024px) {
   .mission-grid {
-    grid-template-columns: 268px minmax(0, 1fr) auto;
+    grid-template-columns: auto minmax(0, 1fr) auto;
   }
 }
 

@@ -136,6 +136,26 @@ a:hover {
   cursor: not-allowed;
 }
 
+.btn-ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--text-secondary);
+}
+
+.btn-ghost:hover:not(:disabled) {
+  background: var(--bg-row-alt);
+  border-color: var(--border-hairline);
+  color: var(--text-primary);
+  text-decoration: none;
+}
+
+.btn-icon {
+  min-width: 34px;
+  min-height: 34px;
+  padding: 0.35rem;
+  border-radius: var(--radius-sm);
+}
+
 .btn-live {
   background: var(--accent-live);
   border-color: var(--accent-live);

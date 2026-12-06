@@ -22,9 +22,114 @@ export function resolveApiBaseUrl(): string {
   ).replace(/\/+$/, "");
 }
 
+const UNSAFE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+let inMemoryCsrfToken: string | null = null;
+let refreshHandler: (() => Promise<boolean>) | null = null;
+let sessionExpiredHandler: (() => void) | null = null;
+let inflightRefreshPromise: Promise<boolean> | null = null;
+
+export function setCsrfToken(token: string | null): void {
+  inMemoryCsrfToken = token;
+}
+
+export function getCsrfToken(): string | null {
+  if (inMemoryCsrfToken) {
+    return inMemoryCsrfToken;
+  }
+  if (typeof document === "undefined" || !document.cookie) {
+    return null;
+  }
+  const match = /(?:^|;\s*)apexmind_csrf=([^;]+)/.exec(document.cookie);
+  return match?.[1] ? decodeURIComponent(match[1]) : null;
+}
+
+export function setAuthLifecycleHandlers(handlers: {
+  onRefresh: () => Promise<boolean>;
+  onSessionExpired: () => void;
+}): void {
+  refreshHandler = handlers.onRefresh;
+  sessionExpiredHandler = handlers.onSessionExpired;
+}
+
+async function runSingleFlightRefresh(): Promise<boolean> {
+  if (!refreshHandler) return false;
+  if (!inflightRefreshPromise) {
+    inflightRefreshPromise = refreshHandler().finally(() => {
+      inflightRefreshPromise = null;
+    });
+  }
+  return inflightRefreshPromise;
+}
+
+function buildCredentialedRequest(
+  input: RequestInfo | URL,
+  init?: RequestInit
+): Request {
+  const req = input instanceof Request ? input : new Request(input, init);
+  const headers = new Headers(req.headers);
+  const method = req.method.toUpperCase();
+  if (UNSAFE_METHODS.has(method)) {
+    const csrf = getCsrfToken();
+    if (csrf && !headers.has("X-CSRF-Token")) {
+      headers.set("X-CSRF-Token", csrf);
+    }
+  }
+  return new Request(req, {
+    credentials: "include",
+    headers,
+  });
+}
+
+function shouldAttemptRefresh(urlStr: string): boolean {
+  try {
+    const pathname = new URL(urlStr, "http://localhost").pathname;
+    if (
+      pathname.startsWith("/api/v1/auth/login") ||
+      pathname.startsWith("/api/v1/auth/signup") ||
+      pathname.startsWith("/api/v1/auth/refresh") ||
+      pathname.startsWith("/api/v1/auth/logout")
+    ) {
+      return false;
+    }
+  } catch {
+    // ignore malformed URL
+  }
+  return true;
+}
+
+export async function authenticatedFetch(
+  input: RequestInfo | URL,
+  init?: RequestInit
+): Promise<Response> {
+  const originalReq = buildCredentialedRequest(input, init);
+  const retryReq = originalReq.clone();
+  const response = await globalThis.fetch(originalReq);
+
+  if (response.status !== 401 || !shouldAttemptRefresh(originalReq.url)) {
+    return response;
+  }
+
+  const refreshed = await runSingleFlightRefresh();
+  if (!refreshed) {
+    sessionExpiredHandler?.();
+    return response;
+  }
+
+  const headers = new Headers(retryReq.headers);
+  if (UNSAFE_METHODS.has(retryReq.method.toUpperCase())) {
+    const nextCsrf = getCsrfToken();
+    if (nextCsrf) {
+      headers.set("X-CSRF-Token", nextCsrf);
+    }
+  }
+  return globalThis.fetch(
+    new Request(retryReq, { credentials: "include", headers })
+  );
+}
+
 export const apiFetchClient = createClient<paths>({
   baseUrl: resolveApiBaseUrl(),
-  fetch: (request) => globalThis.fetch(request),
+  fetch: (request) => authenticatedFetch(request),
 });
 
 export function extractErrorMessage(errorBody: unknown, status: number): string {
@@ -62,7 +167,11 @@ export function formatUserError(
   const normalized = raw.replace(/\s+/g, " ").trim();
   if (!normalized) return fallback;
 
-  if (/errors\.pydantic\.dev|validation errors? for VisualNarrative|schema\/JSON validation|\[type=/i.test(normalized)) {
+  if (
+    /errors\.pydantic\.dev|validation errors? for VisualNarrative|schema\/JSON validation|\[type=/i.test(
+      normalized
+    )
+  ) {
     return "Visual briefing could not be formatted cleanly; showing verified dossier.";
   }
   if (/grounding validation failed/i.test(normalized)) {
@@ -71,11 +180,19 @@ export function formatUserError(
   if (/Contract validation failed/i.test(normalized)) {
     return "Received an unexpected response format from the server.";
   }
-  if (/Failed to fetch|NetworkError|ECONNREFUSED|Load failed/i.test(normalized)) {
+  if (
+    /Failed to fetch|NetworkError|ECONNREFUSED|Load failed/i.test(normalized)
+  ) {
     return "Unable to reach the ApexMind backend. Please check your connection.";
   }
-  if (/Traceback \(most recent call last\)|File "[^"]+", line \d+/i.test(normalized)) {
-    const beforeTrace = normalized.split(/Traceback \(most recent call last\)/i)[0]?.trim();
+  if (
+    /Traceback \(most recent call last\)|File "[^"]+", line \d+/i.test(
+      normalized
+    )
+  ) {
+    const beforeTrace = normalized
+      .split(/Traceback \(most recent call last\)/i)[0]
+      ?.trim();
     if (beforeTrace && beforeTrace.length >= 3 && beforeTrace.length <= 160) {
       return beforeTrace;
     }
@@ -97,7 +214,11 @@ export function toDisplayError(err: unknown): string | undefined {
 }
 
 export function validateWithZod<T>(
-  schema: { safeParse: (d: unknown) => { success: true; data: T } | { success: false; error: { message: string } } },
+  schema: {
+    safeParse: (
+      d: unknown
+    ) => { success: true; data: T } | { success: false; error: { message: string } };
+  },
   data: unknown,
   endpoint: string
 ): T {

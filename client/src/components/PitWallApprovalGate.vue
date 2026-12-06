@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from "vue";
 import { useRouter } from "vue-router";
+import { ApiClientError } from "@/api/client";
 import type { InterruptPayload, ResearchStatusResponse } from "@/api/schemas";
 import {
   useCreateResearchMutation,
@@ -47,6 +48,13 @@ async function handleResume(approved: boolean): Promise<void> {
     });
     uiStore.clearInterruptPayload(props.job.job_id);
   } catch (err) {
+    if (err instanceof ApiClientError && err.status === 401 && router.hasRoute("login")) {
+      await router.push({
+        name: "login",
+        query: { redirect: router.currentRoute.value.fullPath },
+      });
+      return;
+    }
     gateError.value =
       err instanceof Error ? err.message : "Failed to submit Pit Wall decision.";
   }

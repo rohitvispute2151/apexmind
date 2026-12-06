@@ -11,6 +11,21 @@ async function mockAllStates(page: Page) {
     const url = new URL(route.request().url());
     const method = route.request().method();
 
+    if (url.pathname === "/api/v1/auth/me") {
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          email: "lando@mclaren.com",
+          username: "lando_04",
+          name: "Lando Norris",
+          is_active: true,
+          created_at: "2026-12-06T00:00:00Z",
+          last_login_at: "2026-12-06T00:00:00Z",
+        }),
+      });
+    }
     if (url.pathname === "/health") {
       return route.fulfill({
         status: 200,

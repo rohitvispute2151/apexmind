@@ -7,7 +7,7 @@ from uuid import uuid4
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from app.api.dependencies import get_research_service
+from app.api.dependencies import get_current_user, get_research_service
 from app.api.routes.router import v1_router
 from app.api.schemas.research import (
     ResearchRequest,
@@ -34,10 +34,12 @@ def _fake_job(
     status: str = "queued",
     thread_id: str = "conversation-123",
     retry_count: int = 0,
+    user_id=None,
 ):
     now = datetime.now(timezone.utc)
     return SimpleNamespace(
         id=uuid4(),
+        user_id=user_id or uuid4(),
         conversation_id=uuid4(),
         thread_id=thread_id,
         query="Compare McLaren and Ferrari pit strategies",
@@ -68,8 +70,8 @@ class TestResearchServiceAndCelery(unittest.IsolatedAsyncioTestCase):
 
         enqueued_calls: list[tuple] = []
 
-        def fake_enqueue(job_id, *, require_approval=False):
-            enqueued_calls.append((job_id, require_approval))
+        def fake_enqueue(job_id, *, user_id=None, require_approval=False):
+            enqueued_calls.append((job_id, user_id, require_approval))
             return "celery-task-123"
 
         service = ResearchService(
@@ -84,12 +86,13 @@ class TestResearchServiceAndCelery(unittest.IsolatedAsyncioTestCase):
                 grand_prix="Abu Dhabi",
                 thread_id="conversation-123",
                 require_approval=True,
-            )
+            ),
+            user_id=job.user_id,
         )
         self.assertEqual(res.job_id, job.id)
         self.assertEqual(res.status, "queued")
         self.assertEqual(res.task_id, "celery-task-123")
-        self.assertEqual(enqueued_calls, [(job.id, True)])
+        self.assertEqual(enqueued_calls, [(job.id, job.user_id, True)])
 
     async def test_resume_waiting_job_enqueues_celery_resume(self) -> None:
         job = _fake_job(status="waiting_for_approval", retry_count=0)
@@ -100,8 +103,8 @@ class TestResearchServiceAndCelery(unittest.IsolatedAsyncioTestCase):
 
         resume_calls: list[tuple] = []
 
-        def fake_enqueue_resume(job_id, *, approved=True, comment=None):
-            resume_calls.append((job_id, approved, comment))
+        def fake_enqueue_resume(job_id, *, user_id=None, approved=True, comment=None):
+            resume_calls.append((job_id, user_id, approved, comment))
             return "celery-resume-456"
 
         service = ResearchService(
@@ -112,11 +115,12 @@ class TestResearchServiceAndCelery(unittest.IsolatedAsyncioTestCase):
         res = await service.resume_job(
             job.id,
             ResearchResumeRequest(approved=True, comment="Go ahead"),
+            user_id=job.user_id,
         )
         self.assertEqual(res.status, "queued")
         self.assertEqual(res.retry_count, 1)
         self.assertEqual(res.task_id, "celery-resume-456")
-        self.assertEqual(resume_calls, [(job.id, True, "Go ahead")])
+        self.assertEqual(resume_calls, [(job.id, job.user_id, True, "Go ahead")])
 
     async def test_service_domain_errors(self) -> None:
         running_job = _fake_job(status="running")
@@ -180,17 +184,18 @@ class TestResearchServiceAndCelery(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(str(celery_app.conf.result_backend).startswith("redis://"))
 
         job_id = uuid4()
+        user_id = uuid4()
         with patch("app.worker.tasks.execute_research_job_task.delay") as mock_exec:
             mock_exec.return_value = SimpleNamespace(id="t-exec")
-            tid = enqueue_execute_research_job(job_id, require_approval=True)
+            tid = enqueue_execute_research_job(job_id, user_id=user_id, require_approval=True)
             self.assertEqual(tid, "t-exec")
-            mock_exec.assert_called_once_with(str(job_id), True)
+            mock_exec.assert_called_once_with(str(job_id), True, str(user_id))
 
         with patch("app.worker.tasks.resume_research_job_task.delay") as mock_res:
             mock_res.return_value = SimpleNamespace(id="t-res")
-            tid = enqueue_resume_research_job(job_id, approved=False, comment="No")
+            tid = enqueue_resume_research_job(job_id, user_id=user_id, approved=False, comment="No")
             self.assertEqual(tid, "t-res")
-            mock_res.assert_called_once_with(str(job_id), False, "No")
+            mock_res.assert_called_once_with(str(job_id), False, "No", str(user_id))
 
 
 class TestDecoupledAPIRoutes(unittest.TestCase):
@@ -198,8 +203,18 @@ class TestDecoupledAPIRoutes(unittest.TestCase):
         self.test_app = FastAPI()
         self.test_app.include_router(v1_router)
         self.mock_service = MagicMock(spec=ResearchService)
+        self.fake_user = SimpleNamespace(
+            id=uuid4(),
+            email="engineer@example.com",
+            username="engineer",
+            name="Engineer",
+            is_active=True,
+        )
         self.test_app.dependency_overrides[get_research_service] = (
             lambda: self.mock_service
+        )
+        self.test_app.dependency_overrides[get_current_user] = (
+            lambda: self.fake_user
         )
         self.client = TestClient(self.test_app)
 

@@ -140,6 +140,7 @@ class ResearchService:
         self,
         request: ResearchRequest,
         *,
+        user_id: UUID,
         idempotency_key_header: str | None = None,
     ) -> ResearchCreateResponse:
         header_key = idempotency_key_header.strip() if idempotency_key_header else None
@@ -151,16 +152,19 @@ class ResearchService:
         effective_key = body_key or header_key
 
         if effective_key:
-            existing = await self._repo.get_job_by_idempotency_key(effective_key)
+            existing = await self._repo.get_job_by_idempotency_key(
+                effective_key, user_id=user_id
+            )
             if existing is not None:
                 return self._ensure_idempotent_match(existing, request)
 
         thread_id = request.thread_id or f"thread-{uuid4()}"
         conversation = await self._repo.get_or_create_conversation_for_thread(
-            thread_id, request.query
+            thread_id, request.query, user_id=user_id
         )
         try:
             job = await self._repo.create_job(
+                user_id=user_id,
                 conversation_id=conversation.id,
                 thread_id=thread_id,
                 query=request.query,
@@ -174,17 +178,23 @@ class ResearchService:
         except IntegrityError:
             await self._repo.rollback()
             if effective_key:
-                existing = await self._repo.get_job_by_idempotency_key(effective_key)
+                existing = await self._repo.get_job_by_idempotency_key(
+                    effective_key, user_id=user_id
+                )
                 if existing is not None:
                     return self._ensure_idempotent_match(existing, request)
             raise
 
-        logger.info("Created research job", extra={"job_id": str(job.id)})
+        logger.info(
+            "Created research job",
+            extra={"job_id": str(job.id), "user_id": str(user_id)},
+        )
 
         if request.run_sync:
             outcome = await self._runner.execute_job(
                 self._session,
                 job.id,
+                user_id=user_id,
                 require_approval=request.require_approval,
             )
             await self._repo.refresh(job)
@@ -196,7 +206,7 @@ class ResearchService:
             )
 
         task_id = self._get_enqueue_execute()(
-            job.id, require_approval=request.require_approval
+            job.id, user_id=user_id, require_approval=request.require_approval
         )
         return ResearchCreateResponse(
             job_id=job.id,
@@ -205,28 +215,36 @@ class ResearchService:
             task_id=task_id,
         )
 
-    async def get_job_status(self, job_id: UUID) -> ResearchStatusResponse:
-        job = await self._repo.get_job_by_id(job_id)
+    async def get_job_status(
+        self, job_id: UUID, *, user_id: UUID | None = None
+    ) -> ResearchStatusResponse:
+        job = await self._repo.get_job_by_id(job_id, user_id=user_id)
         if job is None:
             raise JobNotFoundError(f"Research job '{job_id}' not found")
         return self.to_status_response(job)
 
-    async def get_job_report(self, job_id: UUID) -> ResearchReportResponse:
-        job = await self._repo.get_job_by_id(job_id)
+    async def get_job_report(
+        self, job_id: UUID, *, user_id: UUID | None = None
+    ) -> ResearchReportResponse:
+        job = await self._repo.get_job_by_id(job_id, user_id=user_id)
         if job is None:
             raise JobNotFoundError(f"Research job '{job_id}' not found")
         if job.status != "completed":
             raise ReportNotReadyError(f"Report not ready; job status is '{job.status}'")
 
-        report = await self._repo.get_report_by_job_id(job.id)
+        report = await self._repo.get_report_by_job_id(job.id, user_id=user_id)
         if report is None:
             raise ReportNotFoundError(f"Report for job '{job_id}' not found")
         return ResearchReportResponse.model_validate(report)
 
     async def resume_job(
-        self, job_id: UUID, body: ResearchResumeRequest
+        self,
+        job_id: UUID,
+        body: ResearchResumeRequest,
+        *,
+        user_id: UUID | None = None,
     ) -> ResearchResumeResponse:
-        job = await self._repo.get_job_by_id(job_id)
+        job = await self._repo.get_job_by_id(job_id, user_id=user_id)
         if job is None:
             raise JobNotFoundError(f"Research job '{job_id}' not found")
         if job.status not in RESUMABLE_STATUSES:
@@ -234,12 +252,14 @@ class ResearchService:
                 f"Job with status '{job.status}' cannot be resumed"
             )
 
+        effective_user_id = user_id or getattr(job, "user_id", None)
         task_id: str | None = None
         if job.status == "waiting_for_approval":
             if body.run_sync:
                 await self._runner.resume_job(
                     self._session,
                     job.id,
+                    user_id=effective_user_id,
                     approved=body.approved,
                     comment=body.comment,
                 )
@@ -251,7 +271,10 @@ class ResearchService:
                 await self._repo.commit()
                 await self._repo.refresh(job)
                 task_id = self._get_enqueue_resume()(
-                    job.id, approved=body.approved, comment=body.comment
+                    job.id,
+                    user_id=effective_user_id,
+                    approved=body.approved,
+                    comment=body.comment,
                 )
         else:
             job.status = "queued"
@@ -259,7 +282,9 @@ class ResearchService:
             job.retry_count += 1
             await self._repo.commit()
             await self._repo.refresh(job)
-            task_id = self._get_enqueue_execute()(job.id, require_approval=False)
+            task_id = self._get_enqueue_execute()(
+                job.id, user_id=effective_user_id, require_approval=False
+            )
 
         logger.info("Resumed research job", extra={"job_id": str(job.id)})
         return ResearchResumeResponse(
@@ -271,7 +296,10 @@ class ResearchService:
         )
 
     async def recover_stale_jobs(
-        self, *, stale_after_seconds: int | None = None
+        self,
+        *,
+        user_id: UUID | None = None,
+        stale_after_seconds: int | None = None,
     ) -> dict[str, Any]:
         """Recover running jobs orphaned by worker crashes from persistent state."""
         cfg = get_settings()
@@ -281,7 +309,7 @@ class ResearchService:
             else cfg.worker_stale_job_timeout_seconds
         )
         cutoff = datetime.now(timezone.utc) - timedelta(seconds=timeout_s)
-        stale_jobs = await self._repo.list_stale_running_jobs(cutoff)
+        stale_jobs = await self._repo.list_stale_running_jobs(cutoff, user_id=user_id)
 
         requeued_ids: list[str] = []
         failed_ids: list[str] = []
@@ -318,7 +346,11 @@ class ResearchService:
             enqueue_execute = self._get_enqueue_execute()
             for job in stale_jobs:
                 if str(job.id) in requeued_ids:
-                    enqueue_execute(job.id, require_approval=False)
+                    enqueue_execute(
+                        job.id,
+                        user_id=getattr(job, "user_id", None),
+                        require_approval=False,
+                    )
 
         return {
             "recovered_count": len(requeued_ids),
@@ -331,18 +363,21 @@ class ResearchService:
         self,
         thread_id: str,
         *,
+        user_id: UUID | None = None,
         status: str | None = None,
         limit: int = 20,
         offset: int = 0,
     ) -> ThreadHistoryResponse:
-        conversation = await self._repo.get_conversation_for_thread(thread_id)
+        conversation = await self._repo.get_conversation_for_thread(
+            thread_id, user_id=user_id
+        )
         if conversation is None:
             raise ThreadNotFoundError(
                 f"No research history found for thread '{thread_id}'"
             )
 
         jobs, total = await self._repo.list_jobs_by_thread_id(
-            thread_id, status=status, limit=limit, offset=offset
+            thread_id, user_id=user_id, status=status, limit=limit, offset=offset
         )
         return ThreadHistoryResponse(
             thread_id=thread_id,

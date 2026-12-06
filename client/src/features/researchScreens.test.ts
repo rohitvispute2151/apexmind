@@ -6,8 +6,6 @@ import { createMemoryHistory, createRouter } from "vue-router";
 import { http, HttpResponse } from "msw";
 import captured from "../../fixtures/captured_responses.json";
 import { server } from "@/test/mswServer";
-import { useUiStore } from "@/stores/uiStore";
-import CommandPalette from "@/components/CommandPalette.vue";
 import DispatchView from "./dispatch/DispatchView.vue";
 import JobTelemetryView from "./telemetry/JobTelemetryView.vue";
 import ReportView from "./report/ReportView.vue";
@@ -63,29 +61,6 @@ describe("ApexMind Mission Control Screens (MSW + Real Captured Payloads)", () =
     expect(router.currentRoute.value.params.jobId).toBe(
       captured.create_research_queued_202.body.job_id
     );
-  });
-
-  it("navigates via CommandPalette when pasting a Job UUID", async () => {
-    const { wrapper, router, pinia } = mountWithPlugins(CommandPalette);
-    await router.isReady();
-    const store = useUiStore(pinia);
-    store.openCommandPalette();
-
-    await vi.waitFor(() => {
-      expect(document.querySelector("#cmd-palette-input")).not.toBeNull();
-    });
-    const input = document.querySelector("#cmd-palette-input") as HTMLInputElement;
-    input.value = captured.job_status_completed_200.body.job_id;
-    input.dispatchEvent(new Event("input"));
-    await vi.waitFor(() => {
-      const btn = document.querySelector(".palette-item") as HTMLButtonElement | null;
-      expect(btn?.textContent).toContain("Open Job");
-      btn?.click();
-    });
-    await vi.waitFor(() => {
-      expect(router.currentRoute.value.name).toBe("job-telemetry");
-    });
-    wrapper.unmount();
   });
 
   it("renders StageStrip and PitWallApprovalGate with Approve / Edit Scope / Reject", async () => {

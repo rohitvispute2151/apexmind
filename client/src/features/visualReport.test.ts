@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { Chart } from "chart.js";
 import { mount } from "@vue/test-utils";
 import { createPinia } from "pinia";
 import { VueQueryPlugin, QueryClient } from "@tanstack/vue-query";
@@ -193,8 +194,17 @@ describe("VisualReportView & AnswerDossier toggle", () => {
     expect(wrapper.find(".visual-report").exists()).toBe(true);
     expect(wrapper.find(".verdict-headline").text()).toContain("Ferrari stopped first");
     expect(wrapper.findAll(".takeaway-card")).toHaveLength(3);
-    expect(wrapper.find("svg.stint-svg").exists()).toBe(true);
+    expect(wrapper.find("canvas.stint-chart-canvas").exists()).toBe(true);
+    expect(wrapper.find("canvas.team-chart-canvas").exists()).toBe(true);
+    expect(wrapper.find("canvas.pit-chart-canvas").exists()).toBe(true);
     expect(wrapper.find("table.sr-only").exists()).toBe(true);
+
+    const stintCanvas = wrapper.find("canvas.stint-chart-canvas").element as HTMLCanvasElement;
+    const teamCanvas = wrapper.find("canvas.team-chart-canvas").element as HTMLCanvasElement;
+    const pitCanvas = wrapper.find("canvas.pit-chart-canvas").element as HTMLCanvasElement;
+    expect(Chart.getChart(stintCanvas)?.data.labels).toEqual(["NOR · MCL", "HAM · FER"]);
+    expect(Chart.getChart(teamCanvas)?.data.labels).toEqual(["Ferrari", "McLaren"]);
+    expect(Chart.getChart(pitCanvas)?.data.labels).toEqual(["HAM (L8)", "NOR (L16)"]);
     expect(wrapper.text()).toContain(
       "No single strategy-decisive moment found in the retrieved data."
     );
@@ -354,5 +364,100 @@ describe("VisualReportView & AnswerDossier toggle", () => {
     expect(sectionText).toContain("NOR");
     expect(sectionText).toContain("LEADER");
     expect(sectionText).toContain("+5.829s");
+  });
+
+  it("switches strategy charts cleanly between dark/light themes and falls back when pit durations are missing", async () => {
+    const base = captured.job_report_200.body as ResearchReportResponse;
+    const vr = makeReadyVisualReport();
+    const withoutTimedPits: ResearchReportResponse = {
+      ...base,
+      visual_report: {
+        ...vr,
+        facts: {
+          ...vr.facts,
+          pit_stops: [],
+        },
+      },
+    };
+
+    const { wrapper, pinia } = await mountDossier(withoutTimedPits);
+    const uiStore = useUiStore(pinia);
+    const pitCanvas = wrapper.find("canvas.pit-chart-canvas").element as HTMLCanvasElement;
+    expect(Chart.getChart(pitCanvas)?.data.labels).toEqual(["Ferrari", "McLaren"]);
+    expect(Chart.getChart(pitCanvas)?.data.datasets[0]?.label).toContain("Average Racing Pit");
+
+    uiStore.toggleTheme();
+    await wrapper.vm.$nextTick();
+    expect(Chart.getChart(pitCanvas)).toBeDefined();
+    wrapper.unmount();
+  });
+
+  it("filters red-flag pit holds (>120s) out of strategy & pit duration charts and aggregates large stop sets by team", async () => {
+    const base = captured.job_report_200.body as ResearchReportResponse;
+    const vr = makeReadyVisualReport();
+    const zandvoortLike: ResearchReportResponse = {
+      ...base,
+      visual_report: {
+        ...vr,
+        facts: {
+          ...vr.facts,
+          stints: [],
+          events: [{ lap: 2, category: "Other", summary: "RED FLAG - RACE SUSPENDED", evidence_id: 0 }],
+          derived: {
+            fastest_team_pit_avg_s: {
+              McLaren: 462.585,
+              Mercedes: 462.437,
+            },
+            teams: [
+              {
+                team: "McLaren",
+                drivers: ["NOR", "PIA"],
+                first_stop_lap: 2,
+                mean_first_stint_laps: null,
+                pit_stop_count: 7,
+                mean_pit_duration_s: 462.585,
+                compound_clean_avg_s: {},
+              },
+              {
+                team: "Mercedes",
+                drivers: ["ANT", "RUS"],
+                first_stop_lap: 2,
+                mean_first_stint_laps: null,
+                pit_stop_count: 7,
+                mean_pit_duration_s: 462.437,
+                compound_clean_avg_s: {},
+              },
+            ],
+          },
+          pit_stops: [
+            { driver_code: "NOR", driver_number: 1, team: "McLaren", lap: 2, duration_s: 1571.5, evidence_id: null },
+            { driver_code: "ANT", driver_number: 12, team: "Mercedes", lap: 2, duration_s: 1572.5, evidence_id: null },
+            { driver_code: "RUS", driver_number: 63, team: "Mercedes", lap: 17, duration_s: 18.01, evidence_id: null },
+            { driver_code: "PIA", driver_number: 81, team: "McLaren", lap: 18, duration_s: 20.267, evidence_id: null },
+            { driver_code: "NOR", driver_number: 1, team: "McLaren", lap: 21, duration_s: 18.074, evidence_id: null },
+            { driver_code: "ANT", driver_number: 12, team: "Mercedes", lap: 21, duration_s: 18.7, evidence_id: null },
+          ],
+        },
+      },
+    };
+
+    const { wrapper } = await mountDossier(zandvoortLike);
+    expect(wrapper.find(".outlier-note").text()).toContain("Excludes 2 red-flag / prolonged pit hold(s)");
+
+    const teamCanvas = wrapper.find("canvas.team-chart-canvas").element as HTMLCanvasElement;
+    const teamChart = Chart.getChart(teamCanvas);
+    expect(teamChart?.data.labels).toEqual(["Mercedes", "McLaren"]);
+    expect(teamChart?.data.datasets[0]?.data).toEqual([17, 18]);
+
+    const pitCanvas = wrapper.find("canvas.pit-chart-canvas").element as HTMLCanvasElement;
+    const pitChart = Chart.getChart(pitCanvas);
+    const pitValues = (pitChart?.data.datasets[0]?.data ?? []) as number[];
+    expect(pitValues.every((v) => v < 30)).toBe(true);
+
+    // Toggle to By Team view -> ~18.36s & ~19.17s
+    await wrapper.findAll(".pit-toggle-btn").at(0)?.trigger("click");
+    const teamAvgValues = (Chart.getChart(pitCanvas)?.data.datasets[0]?.data ?? []) as number[];
+    expect(teamAvgValues.every((v) => v < 25)).toBe(true);
+    wrapper.unmount();
   });
 });

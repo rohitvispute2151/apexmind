@@ -28,6 +28,13 @@ class ResearchReport(Base):
         default=uuid.uuid4
     )
 
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+
     job_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
         ForeignKey("research_jobs.id", ondelete="CASCADE"),
@@ -68,6 +75,10 @@ class ResearchReport(Base):
         DateTime(timezone=True),
         server_default=func.now(),
         nullable=False
+    )
+
+    user: Mapped["User"] = relationship(
+        back_populates="reports"
     )
 
     job: Mapped["ResearchJob"] = relationship(

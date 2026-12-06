@@ -6,8 +6,8 @@
 
 # Test info
 
-- Name: app.spec.ts >> ApexMind E2E, Visual & Axe Accessibility >> all four screens pass critical flows, axe-core, and visual snapshots
-- Location: e2e\app.spec.ts:68:3
+- Name: ui-polish.spec.ts >> UI Polish Verification: Dark & Light, 390/768/1440, Axe & Status States >> captures logged-out, login, signup, logged-in (empty & with runs), and status dot states
+- Location: e2e\ui-polish.spec.ts:168:3
 
 # Error details
 

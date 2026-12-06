@@ -45,24 +45,30 @@ async def _worker_session() -> AsyncIterator[AsyncSession]:
         await worker_engine.dispose()
 
 
-async def _execute_job_async(job_id: str, require_approval: bool) -> dict[str, Any]:
+async def _execute_job_async(
+    job_id: str, require_approval: bool, user_id: str | None = None
+) -> dict[str, Any]:
     runner = ResearchRunner()
+    parsed_user = UUID(user_id) if user_id else None
     async with _worker_session() as session:
         return await runner.execute_job(
             session,
             UUID(job_id),
+            user_id=parsed_user,
             require_approval=require_approval,
         )
 
 
 async def _resume_job_async(
-    job_id: str, approved: bool, comment: str | None
+    job_id: str, approved: bool, comment: str | None, user_id: str | None = None
 ) -> dict[str, Any]:
     runner = ResearchRunner()
+    parsed_user = UUID(user_id) if user_id else None
     async with _worker_session() as session:
         return await runner.resume_job(
             session,
             UUID(job_id),
+            user_id=parsed_user,
             approved=approved,
             comment=comment,
         )
@@ -70,20 +76,29 @@ async def _resume_job_async(
 
 @celery_app.task(name="apexmind.execute_research_job")
 def execute_research_job_task(
-    job_id: str, require_approval: bool = False
+    job_id: str, require_approval: bool = False, user_id: str | None = None
 ) -> dict[str, Any]:
     """Celery worker task to run the planner + LangGraph workflow for a job."""
-    logger.info("Worker executing research job", extra={"job_id": job_id})
-    return _run_async(_execute_job_async(job_id, require_approval))
+    logger.info(
+        "Worker executing research job",
+        extra={"job_id": job_id, "user_id": user_id},
+    )
+    return _run_async(_execute_job_async(job_id, require_approval, user_id))
 
 
 @celery_app.task(name="apexmind.resume_research_job")
 def resume_research_job_task(
-    job_id: str, approved: bool = True, comment: str | None = None
+    job_id: str,
+    approved: bool = True,
+    comment: str | None = None,
+    user_id: str | None = None,
 ) -> dict[str, Any]:
     """Celery worker task to resume an interrupted research job on its thread_id."""
-    logger.info("Worker resuming research job", extra={"job_id": job_id})
-    return _run_async(_resume_job_async(job_id, approved, comment))
+    logger.info(
+        "Worker resuming research job",
+        extra={"job_id": job_id, "user_id": user_id},
+    )
+    return _run_async(_resume_job_async(job_id, approved, comment, user_id))
 
 
 async def _recover_stale_jobs_async(
@@ -106,16 +121,32 @@ def recover_stale_research_jobs_task(
 
 
 def enqueue_execute_research_job(
-    job_id: UUID, *, require_approval: bool = False
+    job_id: UUID,
+    *,
+    user_id: UUID | None = None,
+    require_approval: bool = False,
 ) -> str:
     """Push a new research job onto the Redis/Celery queue and return task ID."""
-    async_result = execute_research_job_task.delay(str(job_id), require_approval)
+    async_result = execute_research_job_task.delay(
+        str(job_id),
+        require_approval,
+        str(user_id) if user_id else None,
+    )
     return str(async_result.id)
 
 
 def enqueue_resume_research_job(
-    job_id: UUID, *, approved: bool = True, comment: str | None = None
+    job_id: UUID,
+    *,
+    user_id: UUID | None = None,
+    approved: bool = True,
+    comment: str | None = None,
 ) -> str:
     """Push a resume command for an interrupted research job onto the Redis/Celery queue."""
-    async_result = resume_research_job_task.delay(str(job_id), approved, comment)
+    async_result = resume_research_job_task.delay(
+        str(job_id),
+        approved,
+        comment,
+        str(user_id) if user_id else None,
+    )
     return str(async_result.id)

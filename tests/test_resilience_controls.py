@@ -17,7 +17,7 @@ from langgraph.errors import GraphRecursionError
 from mcp import ClientSession
 from sqlalchemy.exc import IntegrityError
 
-from app.api.dependencies import get_research_service
+from app.api.dependencies import get_current_user, get_research_service
 from app.api.routes.router import v1_router
 from app.api.schemas.research import ResearchRequest
 from app.core.resilience import (
@@ -448,13 +448,14 @@ class TestIdempotencyAndWorkerCrashRecovery(unittest.IsolatedAsyncioTestCase):
         repo.refresh = AsyncMock()
 
         service = ResearchService(MagicMock(), repository=repo, enqueue_execute=lambda *a, **k: "t1")
+        user_id = uuid4()
         req = ResearchRequest(
             query="Compare pit strategy",
             season=2024,
             grand_prix="Abu Dhabi",
             idempotency_key="idem-123",
         )
-        res = await service.create_research_job(req)
+        res = await service.create_research_job(req, user_id=user_id)
         self.assertEqual(res.job_id, existing_job.id)
         repo.rollback.assert_awaited_once()
 
@@ -464,7 +465,8 @@ class TestIdempotencyAndWorkerCrashRecovery(unittest.IsolatedAsyncioTestCase):
         service2 = ResearchService(MagicMock(), repository=repo_conflict)
         with self.assertRaises(IdempotencyConflictError):
             await service2.create_research_job(
-                ResearchRequest(query="Different question", season=2024, idempotency_key="idem-123")
+                ResearchRequest(query="Different question", season=2024, idempotency_key="idem-123"),
+                user_id=user_id,
             )
 
     def test_route_accepts_idempotency_key_header_and_maps_conflict_409(self) -> None:
@@ -472,6 +474,7 @@ class TestIdempotencyAndWorkerCrashRecovery(unittest.IsolatedAsyncioTestCase):
         app.include_router(v1_router)
         mock_svc = MagicMock(spec=ResearchService)
         app.dependency_overrides[get_research_service] = lambda: mock_svc
+        app.dependency_overrides[get_current_user] = lambda: SimpleNamespace(id=uuid4(), is_active=True)
         client = TestClient(app)
 
         job_id = uuid4()

@@ -23,8 +23,8 @@
 
   /* Typography Ink */
   --text-primary: #f1f5f9;
-  --text-secondary: #a8b3c7;
-  --text-muted: #6e7b93;
+  --text-secondary: #b4bfd3;
+  --text-muted: #8d9ab3;
   --text-inverse: #080a0f;
 
   /* Disciplined Live Accent (Telemetry Mint) */
@@ -70,6 +70,12 @@
   --space-5: 1.25rem;
   --space-6: 1.5rem;
   --space-8: 2rem;
+  --header-height: 56px;
+  --header-padding-y: var(--space-2);
+  --header-padding-x: var(--space-4);
+  --rail-width: 244px;
+  --rail-collapsed-width: 48px;
+  --auth-card-width: 430px;
 
   /* Radii & Elevation */
   --radius-xs: 3px;
@@ -107,7 +113,7 @@
 
   --text-primary: #0f172a;
   --text-secondary: #334155;
-  --text-muted: #526177;
+  --text-muted: #475569;
   --text-inverse: #ffffff;
 
   --accent-live: #007a5e;

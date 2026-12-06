@@ -18,6 +18,51 @@ export const HealthResponseSchema = z.object({
 
 export type HealthResponse = z.infer<typeof HealthResponseSchema>;
 
+export const UserPublicSchema = z.object({
+  id: z.string().uuid(),
+  email: z.string().email(),
+  username: z.string(),
+  name: z.string(),
+  is_active: z.boolean(),
+  created_at: z.string(),
+  last_login_at: z.string().nullable().optional(),
+});
+
+export type UserPublic = z.infer<typeof UserPublicSchema>;
+
+export const SignupRequestSchema = z.object({
+  email: z.string().email(),
+  username: z.string().min(3).max(32),
+  name: z.string().min(1).max(120),
+  password: z.string().min(10).max(128),
+});
+
+export type SignupRequest = z.infer<typeof SignupRequestSchema>;
+
+export const LoginRequestSchema = z.object({
+  identifier: z.string().min(1).max(320),
+  password: z.string().min(1).max(128),
+});
+
+export type LoginRequest = z.infer<typeof LoginRequestSchema>;
+
+export const AuthSessionResponseSchema = z.object({
+  user: UserPublicSchema,
+  access_token_expires_in: z.number().int(),
+  csrf_token: z.string(),
+});
+
+export type AuthSessionResponse = z.infer<typeof AuthSessionResponseSchema>;
+
+export const RefreshSessionResponseSchema = AuthSessionResponseSchema;
+export type RefreshSessionResponse = AuthSessionResponse;
+
+export const LogoutResponseSchema = z.object({
+  logged_out: z.boolean().default(true),
+});
+
+export type LogoutResponse = z.infer<typeof LogoutResponseSchema>;
+
 export const ResearchRequestSchema = z.object({
   query: z.string().min(3).max(4000),
   season: z.number().int().min(1950).max(2030).nullable().optional(),
@@ -258,6 +303,7 @@ export const VisualReportSchema = z.object({
 
 export type VisualStint = z.infer<typeof VisualStintSchema>;
 export type VisualPitStop = z.infer<typeof VisualPitStopSchema>;
+export type VisualEvent = z.infer<typeof VisualEventSchema>;
 export type VisualResultEntry = z.infer<typeof VisualResultEntrySchema>;
 export type VisualTeamDerived = z.infer<typeof VisualTeamDerivedSchema>;
 export type VisualFactsPack = z.infer<typeof VisualFactsPackSchema>;

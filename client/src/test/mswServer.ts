@@ -82,6 +82,48 @@ export const defaultHandlers = [
     }
     return HttpResponse.json({ detail: "Invalid season" }, { status: 422 });
   }),
+  http.get(`${BASE}/api/v1/auth/me`, () =>
+    HttpResponse.json({ detail: "Not authenticated" }, { status: 401 }),
+  ),
+  http.post(`${BASE}/api/v1/auth/login`, () =>
+    HttpResponse.json({
+      user: {
+        id: "user-1",
+        email: "driver@example.com",
+        username: "driver1",
+        name: "Driver One",
+        is_active: true,
+        created_at: "2026-12-06T12:00:00Z",
+        last_login_at: "2026-12-06T12:00:00Z",
+      },
+      access_token_expires_in: 900,
+      csrf_token: "test-csrf",
+    }),
+  ),
+  http.post(`${BASE}/api/v1/auth/signup`, () =>
+    HttpResponse.json(
+      {
+        user: {
+          id: "user-1",
+          email: "driver@example.com",
+          username: "driver1",
+          name: "Driver One",
+          is_active: true,
+          created_at: "2026-12-06T12:00:00Z",
+          last_login_at: "2026-12-06T12:00:00Z",
+        },
+        access_token_expires_in: 900,
+        csrf_token: "test-csrf",
+      },
+      { status: 201 },
+    ),
+  ),
+  http.post(`${BASE}/api/v1/auth/refresh`, () =>
+    HttpResponse.json({ detail: "No refresh cookie" }, { status: 401 }),
+  ),
+  http.post(`${BASE}/api/v1/auth/logout`, () =>
+    HttpResponse.json({ logged_out: true }, { status: 200 }),
+  ),
 ];
 
 export const server = setupServer(...defaultHandlers);

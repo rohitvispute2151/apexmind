@@ -56,7 +56,9 @@ def _make_broad_plan_llm() -> LLMService:
 class TestCheckpointingAndInterrupt(unittest.IsolatedAsyncioTestCase):
     def test_conn_string_normalization_and_thread_config(self) -> None:
         self.assertEqual(
-            normalize_postgres_conn_string("postgresql+asyncpg://u:p@localhost:5432/db"),
+            normalize_postgres_conn_string(
+                "postgresql+asyncpg://u:p@localhost:5432/db"
+            ),
             "postgresql://u:p@localhost:5432/db",
         )
         self.assertEqual(
@@ -73,7 +75,8 @@ class TestCheckpointingAndInterrupt(unittest.IsolatedAsyncioTestCase):
         for i in range(25):
             summary = build_compact_conversation_summary(
                 previous_summary=summary,
-                query=f"Compare McLaren and Ferrari strategy in race #{i} " + ("x" * 60),
+                query=f"Compare McLaren and Ferrari strategy in race #{i} "
+                + ("x" * 60),
                 report_title=f"2024 Race {i} Report",
                 executive_summary=f"Summary for race {i}",
             )
@@ -198,7 +201,9 @@ class TestCheckpointingAndInterrupt(unittest.IsolatedAsyncioTestCase):
                             {
                                 "message": {
                                     "content": json.dumps(
-                                        {"summary": "Turn 1 analyzed 2024 Abu Dhabi stint 4 pace."}
+                                        {
+                                            "summary": "Turn 1 analyzed 2024 Abu Dhabi stint 4 pace."
+                                        }
                                     )
                                 }
                             }
@@ -218,7 +223,10 @@ class TestCheckpointingAndInterrupt(unittest.IsolatedAsyncioTestCase):
                                                 {
                                                     "task_type": "race_control_analysis",
                                                     "description": "Check VSC deployment and driver laps",
-                                                    "required_data": ["race_control", "laps"],
+                                                    "required_data": [
+                                                        "race_control",
+                                                        "laps",
+                                                    ],
                                                 }
                                             ],
                                             "requires_historical_data": True,
@@ -231,7 +239,9 @@ class TestCheckpointingAndInterrupt(unittest.IsolatedAsyncioTestCase):
                 )
             return httpx.Response(
                 200,
-                json={"choices": [{"message": {"content": json.dumps({"invalid": True})}}]},
+                json={
+                    "choices": [{"message": {"content": json.dumps({"invalid": True})}}]
+                },
             )
 
         llm = LLMService(
@@ -290,11 +300,18 @@ class TestCheckpointingAndInterrupt(unittest.IsolatedAsyncioTestCase):
             )
 
             self.assertIn("final_report", followup)
-            self.assertIn("VSC deployment on lap 56", followup["final_report"]["executive_summary"])
-            self.assertNotEqual(followup["final_report"]["executive_summary"], first_exec)
+            self.assertIn(
+                "VSC deployment on lap 56",
+                followup["final_report"]["executive_summary"],
+            )
+            self.assertNotEqual(
+                followup["final_report"]["executive_summary"], first_exec
+            )
             self.assertNotEqual(followup["visual_report"]["generated_at"], first_vr_at)
             self.assertGreaterEqual(followup["retrieval_pass"], 1)
-            self.assertIn("/race_control", followup["retrieved_data"]["fetched_endpoints"])
+            self.assertIn(
+                "/race_control", followup["retrieved_data"]["fetched_endpoints"]
+            )
 
             # ResearchRunner isolates checkpointer config per job while keeping conversation thread_id
             job2_id = uuid4()
@@ -322,8 +339,10 @@ class TestCheckpointingAndInterrupt(unittest.IsolatedAsyncioTestCase):
                 executive_summary="Original summary",
                 report_data={"supporting_evidence": [{"session_key": 9999}]},
             )
+            followup_user_id = uuid4()
             followup_job = MagicMock(
                 id=job2_id,
+                user_id=followup_user_id,
                 conversation_id=uuid4(),
                 thread_id="thread-x",
                 query="Follow up query",
@@ -340,7 +359,7 @@ class TestCheckpointingAndInterrupt(unittest.IsolatedAsyncioTestCase):
 
             session = MagicMock()
             session.get = AsyncMock(side_effect=[followup_job, convo])
-            session.scalar = AsyncMock(return_value=None)
+            session.scalar = AsyncMock(side_effect=[None, convo])
             jobs_scalars = MagicMock()
             jobs_scalars.all.return_value = [prev_job]
             reports_scalars = MagicMock()
@@ -362,7 +381,7 @@ class TestCheckpointingAndInterrupt(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(invoked_state["previous_results"][0]["session_key"], 9999)
             self.assertEqual(
                 invoked_kwargs["config"]["configurable"]["thread_id"],
-                f"thread-x:job:{job2_id}",
+                f"u:{followup_user_id}:thread-x:job:{job2_id}",
             )
         finally:
             await llm.close()
